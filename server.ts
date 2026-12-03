@@ -1,0 +1,386 @@
+import 'dotenv/config';
+import express, { type Request, type Response } from 'express';
+import fs from 'fs';
+import nodemailer from 'nodemailer';
+import path from 'path';
+
+interface FirebaseConfigFile {
+  apiKey?: string;
+}
+
+interface NotifyOrderItem {
+  name?: string;
+  unit?: string;
+  quantity?: number;
+  price?: number;
+}
+
+interface NotifyOrderBody {
+  eventType?: 'new_order' | 'payment_proof';
+  orderCode?: string;
+  storeName?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerSector?: string;
+  customerAddress?: string;
+  customerCoords?: string;
+  customerNotes?: string;
+  paymentMethod?: string;
+  paymentReference?: string;
+  hasReceiptCapture?: boolean;
+  itemsSubtotal?: number;
+  deliveryFee?: number;
+  totalAmount?: number;
+  items?: NotifyOrderItem[];
+}
+
+const DEFAULT_ADMIN_EMAIL = 'montrene2023@gmail.com';
+const PORT = Number(process.env.PORT || 3000);
+
+function loadFirebaseApiKey(): string {
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    const raw = fs.readFileSync(configPath, 'utf8');
+    const parsed = JSON.parse(raw) as FirebaseConfigFile;
+    return typeof parsed.apiKey === 'string' ? parsed.apiKey : '';
+  } catch {
+    return '';
+  }
+}
+
+const FIREBASE_API_KEY = loadFirebaseApiKey();
+
+function sanitizeText(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/\s+/g, ' ').slice(0, maxLen);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatMoney(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return `$${safe.toFixed(safe % 1 === 0 ? 0 : 2)}`;
+}
+
+async function verifyFirebaseIdToken(
+  idToken: string,
+): Promise<{ uid: string; email: string; emailVerified: boolean } | null> {
+  if (!FIREBASE_API_KEY || !idToken) return null;
+
+  try {
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
+    };
+    const user = data.users?.[0];
+    if (!user?.localId) return null;
+    return {
+      uid: user.localId,
+      email: user.email || '',
+      emailVerified: Boolean(user.emailVerified),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Simple per-user sliding window rate limiter (max 12 email alerts / 10 minutes)
+const rateBuckets = new Map<string, number[]>();
+function isRateLimited(uid: string): boolean {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const recent = (rateBuckets.get(uid) || []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= 12) {
+    rateBuckets.set(uid, recent);
+    return true;
+  }
+  recent.push(now);
+  rateBuckets.set(uid, recent);
+  return false;
+}
+
+async function sendEmailNotification(params: {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<{ sent: boolean; provider?: string; reason?: string }> {
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    const fromAddr = process.env.EMAIL_FROM?.trim() || 'BODEGA EXPRESS <onboarding@resend.dev>';
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromAddr,
+        to: [params.to],
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+      }),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text();
+      console.error('Resend API error:', res.status, errBody);
+      return { sent: false, provider: 'resend', reason: 'provider_error' };
+    }
+    return { sent: true, provider: 'resend' };
+  }
+
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  if (smtpUser && smtpPass) {
+    const smtpHost = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+    const smtpPort = Number(process.env.SMTP_PORT || 465);
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    });
+
+    const fromAddr = process.env.EMAIL_FROM?.trim() || `"BODEGA EXPRESS" <${smtpUser}>`;
+    await transporter.sendMail({
+      from: fromAddr,
+      to: params.to,
+      subject: params.subject,
+      text: params.text,
+      html: params.html,
+    });
+
+    return { sent: true, provider: 'smtp' };
+  }
+
+  return { sent: false, reason: 'email_provider_not_configured' };
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '32kb' }));
+
+  app.post('/api/notify-order', async (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      res.status(401).json({ ok: false, error: 'Missing authorization token' });
+      return;
+    }
+
+    const verifiedUser = await verifyFirebaseIdToken(token);
+    if (!verifiedUser || !verifiedUser.emailVerified) {
+      res.status(401).json({ ok: false, error: 'Unauthorized or unverified account' });
+      return;
+    }
+
+    if (isRateLimited(verifiedUser.uid)) {
+      res.status(429).json({ ok: false, error: 'Too many notification requests' });
+      return;
+    }
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as NotifyOrderBody;
+    const eventType = body.eventType === 'payment_proof' ? 'payment_proof' : 'new_order';
+    const orderCode = sanitizeText(body.orderCode, 24);
+    const storeName = sanitizeText(body.storeName, 100);
+    const customerName = sanitizeText(body.customerName, 100);
+    const customerPhone = sanitizeText(body.customerPhone, 40);
+    const customerSector = sanitizeText(body.customerSector, 100);
+    const customerAddress = sanitizeText(body.customerAddress, 200);
+    const customerCoords = sanitizeText(body.customerCoords, 80);
+    const customerNotes = sanitizeText(body.customerNotes, 300);
+    const paymentMethod = sanitizeText(body.paymentMethod, 40);
+    const paymentReference = sanitizeText(body.paymentReference, 80);
+    const hasReceiptCapture = Boolean(body.hasReceiptCapture);
+    const itemsSubtotal = Number(body.itemsSubtotal || 0);
+    const deliveryFee = Number(body.deliveryFee || 0);
+    const totalAmount = Number(body.totalAmount || itemsSubtotal);
+
+    if (!orderCode || !storeName || !customerName) {
+      res.status(400).json({ ok: false, error: 'Invalid order payload' });
+      return;
+    }
+
+    const safeItems = Array.isArray(body.items)
+      ? body.items.slice(0, 40).map((item) => ({
+          name: sanitizeText(item?.name, 100),
+          unit: sanitizeText(item?.unit, 32),
+          quantity: Math.max(1, Math.min(999, Number(item?.quantity || 1))),
+          price: Math.max(0, Number(item?.price || 0)),
+        }))
+      : [];
+
+    const recipientEmail = process.env.ADMIN_ALERT_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL;
+    const appUrl = process.env.APP_URL?.trim() || '';
+
+    const subject =
+      eventType === 'payment_proof'
+        ? `Comprobante enviado - Pedido #${orderCode} (${storeName})`
+        : `Nuevo pedido #${orderCode} - ${storeName} (${customerSector || customerName})`;
+
+    const itemLinesText = safeItems
+      .map(
+        (it) =>
+          `- ${it.quantity}x ${it.name}${it.unit ? ` (${it.unit})` : ''}: ${formatMoney(it.price * it.quantity)}`,
+      )
+      .join('\n');
+
+    const textLines = [
+      eventType === 'payment_proof'
+        ? `COMPROBANTE DE PAGO RECIBIDO — BODEGA EXPRESS`
+        : `NUEVO PEDIDO RECIBIDO — BODEGA EXPRESS`,
+      ``,
+      `Pedido: #${orderCode}`,
+      `Local: ${storeName}`,
+      `Cliente: ${customerName}`,
+      customerPhone ? `Teléfono / WhatsApp: ${customerPhone}` : '',
+      customerSector ? `Sector: ${customerSector}` : '',
+      customerAddress ? `Dirección: ${customerAddress}` : '',
+      customerCoords ? `GPS: https://maps.google.com/?q=${customerCoords}` : '',
+      paymentMethod ? `Método de pago: ${paymentMethod}` : '',
+      paymentReference ? `Referencia de pago: ${paymentReference}` : '',
+      hasReceiptCapture ? `Capture adjunto: Sí (ver en Flota Moto)` : '',
+      customerNotes ? `Notas: ${customerNotes}` : '',
+      ``,
+      itemLinesText ? `Productos:\n${itemLinesText}\n` : '',
+      `Subtotal productos: ${formatMoney(itemsSubtotal)}`,
+      deliveryFee > 0
+        ? `Envío asignado: ${formatMoney(deliveryFee)}`
+        : `Envío: Pendiente por cotizar ($1 - $3)`,
+      `Total: ${formatMoney(totalAmount)}`,
+      appUrl ? `\nAbrir panel Flota Moto: ${appUrl}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const itemsHtml = safeItems
+      .map(
+        (it) => `
+        <tr>
+          <td style="padding:6px 0;border-bottom:1px solid #e0f2fe;color:#0b2545;">
+            <strong>${it.quantity}x</strong> ${escapeHtml(it.name)}
+            ${it.unit ? `<span style="color:#64748b;">(${escapeHtml(it.unit)})</span>` : ''}
+          </td>
+          <td style="padding:6px 0;border-bottom:1px solid #e0f2fe;text-align:right;font-family:monospace;color:#0b2545;">
+            ${escapeHtml(formatMoney(it.price * it.quantity))}
+          </td>
+        </tr>`,
+      )
+      .join('');
+
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;background:#f4f9fd;padding:24px;color:#0b2545;">
+        <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #bae6fd;border-radius:14px;overflow:hidden;">
+          <div style="background:linear-gradient(135deg,#0369a1,#06b6d4);padding:18px 24px;color:#ffffff;">
+            <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">BODEGA EXPRESS</div>
+            <h1 style="margin:6px 0 0;font-size:20px;">
+              ${eventType === 'payment_proof' ? 'Comprobante de pago recibido' : '¡Nuevo pedido recibido!'} #${escapeHtml(orderCode)}
+            </h1>
+          </div>
+          <div style="padding:20px 24px;font-size:14px;line-height:1.5;">
+            <p style="margin:0 0 12px;"><strong>Local:</strong> ${escapeHtml(storeName)}</p>
+            <p style="margin:0 0 6px;"><strong>Cliente:</strong> ${escapeHtml(customerName)}</p>
+            ${customerPhone ? `<p style="margin:0 0 6px;"><strong>WhatsApp / Tel:</strong> ${escapeHtml(customerPhone)}</p>` : ''}
+            ${customerSector ? `<p style="margin:0 0 6px;"><strong>Sector:</strong> ${escapeHtml(customerSector)}</p>` : ''}
+            ${customerAddress ? `<p style="margin:0 0 6px;"><strong>Dirección:</strong> ${escapeHtml(customerAddress)}</p>` : ''}
+            ${
+              customerCoords
+                ? `<p style="margin:0 0 6px;"><strong>GPS:</strong> <a href="https://maps.google.com/?q=${encodeURIComponent(customerCoords)}" style="color:#0369a1;">Abrir ubicación en mapa</a></p>`
+                : ''
+            }
+            ${paymentMethod ? `<p style="margin:0 0 6px;"><strong>Método de pago:</strong> ${escapeHtml(paymentMethod)}</p>` : ''}
+            ${paymentReference ? `<p style="margin:0 0 6px;color:#0f766e;"><strong>Referencia:</strong> ${escapeHtml(paymentReference)}</p>` : ''}
+            ${hasReceiptCapture ? `<p style="margin:0 0 6px;color:#0f766e;"><strong>Capture adjunto:</strong> Sí (visible en Flota Moto)</p>` : ''}
+            ${customerNotes ? `<p style="margin:10px 0 0;padding:10px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;"><strong>Notas:</strong> ${escapeHtml(customerNotes)}</p>` : ''}
+
+            ${
+              itemsHtml
+                ? `<table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:13px;">${itemsHtml}</table>`
+                : ''
+            }
+
+            <div style="margin-top:16px;padding:12px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;">
+              <div style="display:flex;justify-content:space-between;">
+                <span>Subtotal productos: <strong>${escapeHtml(formatMoney(itemsSubtotal))}</strong></span>
+              </div>
+              <div style="margin-top:4px;">
+                <span>Envío: <strong>${deliveryFee > 0 ? escapeHtml(formatMoney(deliveryFee)) : 'Pendiente por asignar ($1 - $3)'}</strong></span>
+              </div>
+              <div style="margin-top:6px;font-size:16px;color:#0369a1;">
+                <strong>Total: ${escapeHtml(formatMoney(totalAmount))}</strong>
+              </div>
+            </div>
+
+            ${
+              appUrl
+                ? `<div style="margin-top:20px;text-align:center;">
+                    <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:10px 20px;background:#0369a1;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">
+                      Abrir Flota Moto
+                    </a>
+                  </div>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      const result = await sendEmailNotification({
+        to: recipientEmail,
+        subject,
+        text: textLines,
+        html,
+      });
+      res.status(200).json({ ok: true, ...result });
+    } catch (err) {
+      console.error('Failed to send order email notification:', err);
+      res.status(200).json({ ok: true, sent: false, reason: 'send_failed' });
+    }
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (req: Request, res: Response) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`BODEGA EXPRESS server listening on port ${PORT}`);
+  });
+}
+
+void startServer();

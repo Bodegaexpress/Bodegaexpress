@@ -1,0 +1,438 @@
+{
+  "entities": {
+    "Store": {
+      "title": "Store",
+      "description": "Public storefront catalog metadata for a neighborhood bodega or verduleria.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the local shop."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["verduleria", "bodega", "minimarket", "panaderia", "carniceria", "comida_rapida"],
+          "description": "Type of local store."
+        },
+        "neighborhood": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Public street address or neighborhood zone of the shop."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Short summary of what the store sells."
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["store_verduleria", "store_bodega", "cat_frutas_verduras", "cat_despensa", "cat_lacteos_pan"],
+          "description": "Visual asset key for the store card."
+        },
+        "customPhoto": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Optional compressed data URL or photo URL uploaded by the operator."
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Flat motorcycle delivery fee charged to customer (0% product markup)."
+        },
+        "etaMinutes": {
+          "type": "number",
+          "description": "Estimated delivery time in minutes."
+        },
+        "isOpen": {
+          "type": "boolean",
+          "description": "Whether the store is currently accepting orders."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the store is active in the public marketplace."
+        },
+        "merchantUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional Firebase Auth UID once the merchant links their account."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Fleet operator UID who created the store."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "category", "neighborhood", "description", "imageKey", "customPhoto", "deliveryFee", "etaMinutes", "isOpen", "isActive", "ownerId", "createdAt", "updatedAt"]
+    },
+    "StorePrivateContact": {
+      "title": "StorePrivateContact",
+      "description": "Restricted merchant PII (contact name, WhatsApp phone, and email) isolated from public reads.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "merchantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "merchantPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "merchantEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeId", "merchantName", "merchantPhone", "merchantEmail", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "In-store priced daily product or fresh produce item sold at 0% commission.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["frutas_verduras", "despensa", "lacteos_huevos", "panaderia", "bebidas", "limpieza", "comida_rapida"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "price": {
+          "type": "number"
+        },
+        "imageKey": {
+          "type": "string",
+          "enum": ["cat_frutas_verduras", "cat_despensa", "cat_lacteos_pan", "none"]
+        },
+        "customPhoto": {
+          "type": "string",
+          "maxLength": 250000
+        },
+        "inStock": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeId", "name", "category", "unit", "price", "imageKey", "customPhoto", "inStock", "isActive", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order routed to both the store merchant and the motorcycle delivery driver.",
+      "type": "object",
+      "properties": {
+        "orderCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "merchantUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "customerAddress": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180
+        },
+        "customerSector": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Neighborhood or sector shared by customer so the admin assigns $1, $2, or $3 delivery fee."
+        },
+        "customerCoords": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional GPS latitude,longitude coordinates shared by the customer."
+        },
+        "customerNotes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["pago_movil", "transferencia", "zelle", "binance", "efectivo"]
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of ordered items (max 40 line items)."
+        },
+        "itemsSubtotal": {
+          "type": "number"
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["quoting", "new", "preparing", "ready", "on_the_way", "delivered", "cancelled"]
+        },
+        "merchantNotified": {
+          "type": "boolean"
+        },
+        "paymentReference": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Payment reference or confirmation number entered by the customer."
+        },
+        "paymentReceiptPhoto": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Compressed screenshot/capture of the payment receipt uploaded by the customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orderCode", "storeId", "storeName", "customerId", "customerName", "customerPhone", "customerAddress", "customerSector", "customerCoords", "customerNotes", "paymentMethod", "items", "itemsSubtotal", "deliveryFee", "totalAmount", "status", "merchantNotified", "createdAt", "updatedAt"]
+    },
+    "OrderMessage": {
+      "title": "OrderMessage",
+      "description": "Real-time location chat message between customer and fleet operator for an order.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["customer", "admin"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "paymentReference": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional payment reference sent in chat."
+        },
+        "attachmentPhoto": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Optional compressed payment capture image sent in chat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orderId", "customerId", "senderId", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Fleet operator / admin registry document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["fleet_admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "MerchantLink": {
+      "title": "MerchantLink",
+      "description": "Top-level store lookup record mapping a verified merchant email to a storeId without collectionGroup indexes.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "merchantEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeId", "merchantEmail", "updatedAt"]
+    },
+    "OperatorConfig": {
+      "title": "OperatorConfig",
+      "description": "Fleet operator WhatsApp contact and unified payment accounts (Pago Movil, Transferencia, Zelle, Binance) shown to verified customers.",
+      "type": "object",
+      "properties": {
+        "adminWhatsapp": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "pagoMovil": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "transferencia": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "zelle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "binance": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "efectivoEnabled": {
+          "type": "boolean"
+        },
+        "paymentNotes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adminWhatsapp", "pagoMovil", "transferencia", "zelle", "binance", "efectivoEnabled", "paymentNotes", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/Store" },
+      "description": "Public neighborhood store catalog entries."
+    },
+    "/stores/{storeId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/StorePrivateContact" },
+      "description": "Merchant PII contact details restricted to fleet admin and assigned merchant."
+    },
+    "/merchantLinks/{storeId}": {
+      "schema": { "$ref": "#/entities/MerchantLink" },
+      "description": "Restricted merchant email-to-store lookup record."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "In-store products for each neighborhood store."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer delivery orders containing PII, restricted to customer, assigned merchant, and fleet admin."
+    },
+    "/orders/{orderId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/OrderMessage" },
+      "description": "Real-time location chat messages between customer and fleet admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Fleet operator/admin registry."
+    },
+    "/operatorConfig/{configId}": {
+      "schema": { "$ref": "#/entities/OperatorConfig" },
+      "description": "Operator WhatsApp contact and payment account details."
+    }
+  }
+}

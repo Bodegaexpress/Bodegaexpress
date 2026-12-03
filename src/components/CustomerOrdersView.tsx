@@ -1,0 +1,763 @@
+import { useState } from 'react';
+import { type User } from 'firebase/auth';
+import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import {
+  Bike,
+  Camera,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  LogIn,
+  MapPin,
+  MessageCircle,
+  Package,
+  Receipt,
+  Wallet,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { compressImageFileToDataUrl } from '../lib/imageUpload';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
+import {
+  BLUEPRINT_LIMITS,
+  formatMoney,
+  formatTimestamp,
+  ORDER_STATUS_META,
+  PAYMENT_METHOD_LABELS,
+  sanitizeText,
+  type OperatorConfig,
+  type Order,
+  type OrderStatus,
+  type PaymentMethod,
+} from '../types';
+import { type AuthModalMode } from './AuthModal';
+import { EmailVerificationNotice } from './EmailVerificationNotice';
+import { OrderLocationChat } from './OrderLocationChat';
+
+interface CustomerOrdersViewProps {
+  user: User | null;
+  orders: Order[];
+  loading: boolean;
+  justPlacedOrderCode: string | null;
+  operatorConfig: OperatorConfig | null;
+  onOpenAuth: (mode: AuthModalMode) => void;
+  onRefreshVerification: () => Promise<void>;
+  onExploreStores: () => void;
+}
+
+const PROGRESS_STEPS: { status: OrderStatus; label: string }[] = [
+  { status: 'quoting', label: 'Por cotizar' },
+  { status: 'new', label: 'Tarifa lista' },
+  { status: 'preparing', label: 'Preparando' },
+  { status: 'ready', label: 'Listo' },
+  { status: 'on_the_way', label: 'En moto' },
+  { status: 'delivered', label: 'Entregado' },
+];
+
+const PAYMENT_REF_DRAFTS_KEY = 'bx_payment_ref_drafts_v1';
+
+function readPaymentRefDrafts(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PAYMENT_REF_DRAFTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function CustomerOrdersView({
+  user,
+  orders,
+  loading,
+  justPlacedOrderCode,
+  operatorConfig,
+  onOpenAuth,
+  onRefreshVerification,
+  onExploreStores,
+}: CustomerOrdersViewProps) {
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [refInputs, setRefInputs] = useState<Record<string, string>>(() => readPaymentRefDrafts());
+  const [captureInputs, setCaptureInputs] = useState<Record<string, string>>({});
+  const [proofErrors, setProofErrors] = useState<Record<string, string>>({});
+  const [savingProofId, setSavingProofId] = useState<string | null>(null);
+  const [proofSavedId, setProofSavedId] = useState<string | null>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+
+  const updateRefInput = (orderId: string, value: string) => {
+    setRefInputs((prev) => {
+      const next = { ...prev, [orderId]: value };
+      try {
+        localStorage.setItem(PAYMENT_REF_DRAFTS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleCopyAccount = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2200);
+    } catch {
+      // Clipboard blocked in restricted iframe
+    }
+  };
+
+  const getAccountDetail = (method: PaymentMethod): string => {
+    if (!operatorConfig) return '';
+    if (method === 'pago_movil') return operatorConfig.pagoMovil;
+    if (method === 'transferencia') return operatorConfig.transferencia;
+    if (method === 'zelle') return operatorConfig.zelle;
+    if (method === 'binance') return operatorConfig.binance;
+    return '';
+  };
+
+  const handleProofCaptureUpload = async (orderId: string, file?: File) => {
+    if (!file) return;
+    setProofErrors((prev) => ({ ...prev, [orderId]: '' }));
+    try {
+      const compressed = await compressImageFileToDataUrl(file);
+      setCaptureInputs((prev) => ({ ...prev, [orderId]: compressed }));
+    } catch (err) {
+      setProofErrors((prev) => ({
+        ...prev,
+        [orderId]: err instanceof Error ? err.message : 'No se pudo procesar la imagen del capture.',
+      }));
+    }
+  };
+
+  const handleSubmitPaymentProof = async (order: Order) => {
+    if (!user) return;
+    const rawRef = refInputs[order.id] ?? order.paymentReference ?? '';
+    const cleanRef = sanitizeText(rawRef, BLUEPRINT_LIMITS.PAYMENT_REF_MAX);
+    const capture = captureInputs[order.id] ?? order.paymentReceiptPhoto ?? '';
+
+    if (cleanRef.length < 2 && capture.length < 20) {
+      setProofErrors((prev) => ({
+        ...prev,
+        [order.id]: 'Escribí el número de referencia (mín. 2 caracteres) o subí el capture del comprobante.',
+      }));
+      return;
+    }
+
+    setProofErrors((prev) => ({ ...prev, [order.id]: '' }));
+    setSavingProofId(order.id);
+    try {
+      await updateDoc(doc(db, 'orders', order.id), {
+        paymentReference: cleanRef,
+        paymentReceiptPhoto: capture,
+        updatedAt: serverTimestamp(),
+      });
+
+      const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const summaryText =
+        cleanRef && capture
+          ? `Comprobante enviado (${PAYMENT_METHOD_LABELS[order.paymentMethod]}) · Ref: ${cleanRef}`
+          : capture
+            ? `Capture del comprobante enviado (${PAYMENT_METHOD_LABELS[order.paymentMethod]})`
+            : `Referencia de pago enviada (${PAYMENT_METHOD_LABELS[order.paymentMethod]}): ${cleanRef}`;
+
+      await setDoc(doc(db, 'orders', order.id, 'messages', msgId), {
+        orderId: order.id,
+        customerId: order.customerId,
+        senderId: user.uid,
+        senderName: sanitizeText(user.displayName || order.customerName, BLUEPRINT_LIMITS.NAME_MAX) || 'Cliente',
+        senderRole: 'customer',
+        text: summaryText,
+        ...(cleanRef ? { paymentReference: cleanRef } : {}),
+        ...(capture.length >= 20 ? { attachmentPhoto: capture } : {}),
+        createdAt: serverTimestamp(),
+      });
+
+      try {
+        const idToken = await user.getIdToken();
+        void notifyAdminOrderByEmail(idToken, {
+          eventType: 'payment_proof',
+          orderCode: order.orderCode,
+          storeName: order.storeName,
+          customerName: order.customerName,
+          customerPhone: order.customerPhone,
+          customerSector: order.customerSector,
+          customerAddress: order.customerAddress,
+          customerCoords: order.customerCoords,
+          customerNotes: order.customerNotes,
+          paymentMethod: PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod,
+          paymentReference: cleanRef,
+          hasReceiptCapture: capture.length >= 20,
+          itemsSubtotal: order.itemsSubtotal,
+          deliveryFee: order.deliveryFee,
+          totalAmount: order.totalAmount,
+          items: order.items,
+        });
+      } catch {
+        // Non-blocking notification
+      }
+
+      setRefInputs((prev) => {
+        const next = { ...prev };
+        delete next[order.id];
+        try {
+          localStorage.setItem(PAYMENT_REF_DRAFTS_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+      setCaptureInputs((prev) => {
+        const next = { ...prev };
+        delete next[order.id];
+        return next;
+      });
+      setProofSavedId(order.id);
+      setTimeout(() => setProofSavedId((curr) => (curr === order.id ? null : curr)), 3000);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      } catch {
+        // Structured error already logged by handleFirestoreError
+      }
+      setProofErrors((prev) => ({
+        ...prev,
+        [order.id]: 'No pudimos guardar el comprobante. Verificá tu conexión e intentá nuevamente.',
+      }));
+    } finally {
+      setSavingProofId(null);
+    }
+  };
+
+  const handleCancelOrder = async (order: Order) => {
+    if (order.status !== 'quoting' && order.status !== 'new') return;
+    setCancellingId(order.id);
+    try {
+      await updateDoc(doc(db, 'orders', order.id), {
+        status: 'cancelled',
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `orders/${order.id}`);
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  if (!user) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
+        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
+          <Package className="w-10 h-10 text-sky-300 mx-auto mb-3" />
+          <h1 className="font-display text-2xl font-bold text-[#0B2545] mb-2">
+            Seguimiento de tus pedidos
+          </h1>
+          <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
+            Registrate o ingresá con tu correo y contraseña para compartir tu ubicación por chat, ver tu tarifa de envío asignada y seguir tu moto en vivo.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              onClick={() => onOpenAuth('register')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
+            >
+              Registrarme con correo
+            </button>
+            <button
+              onClick={() => onOpenAuth('login')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0B2545] text-white text-sm font-medium rounded-lg hover:bg-sky-900 transition-colors"
+            >
+              <LogIn className="w-4 h-4" />
+              Iniciar sesión
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user.emailVerified) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16">
+        <EmailVerificationNotice
+          user={user}
+          onRefreshVerification={onRefreshVerification}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 animate-bx-enter">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-[#0B2545] tracking-tight">
+            Mis pedidos
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Chateá con el administrador para detallar dónde estás ubicado y ver tu tarifa de envío ($1, $2 o $3).
+          </p>
+        </div>
+        <button
+          onClick={onExploreStores}
+          className="px-4 py-2 text-sm font-semibold text-sky-800 bg-white border border-sky-200 rounded-xl hover:bg-sky-50 transition-colors"
+        >
+          Hacer otro pedido
+        </button>
+      </div>
+
+      {justPlacedOrderCode && (
+        <div className="mb-6 bg-teal-50 border border-teal-200 rounded-xl p-4 flex items-center gap-3 text-teal-950">
+          <CheckCircle2 className="w-5 h-5 text-teal-600 shrink-0" />
+          <div className="text-sm">
+            <strong className="font-semibold">Pedido {justPlacedOrderCode} enviado.</strong>{' '}
+            Usá el chat de abajo si querés dar más referencias de dónde estás ubicado mientras el administrador asigna tu tarifa de envío.
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="space-y-4">
+          {[1, 2].map((i) => (
+            <div key={i} className="bg-white border border-sky-100 rounded-xl p-6 animate-pulse space-y-3">
+              <div className="h-4 w-40 bg-sky-100 rounded" />
+              <div className="h-5 w-64 bg-sky-100 rounded" />
+            </div>
+          ))}
+        </div>
+      ) : orders.length === 0 ? (
+        <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center shadow-xs">
+          <Bike className="w-10 h-10 text-sky-300 mx-auto mb-3" />
+          <h2 className="font-display text-lg font-semibold text-[#0B2545] mb-1">
+            Todavía no hiciste pedidos
+          </h2>
+          <p className="text-sm text-slate-600 mb-6">
+            Explorá las verdulerías, bodegas y locales de comida rápida para armar tu primera compra sin recargos.
+          </p>
+          <button
+            onClick={onExploreStores}
+            className="px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
+          >
+            Explorar comercios
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {orders.map((order) => {
+            const meta = ORDER_STATUS_META[order.status];
+            const activeStepIndex = PROGRESS_STEPS.findIndex((s) => s.status === order.status);
+            const isQuoting = order.status === 'quoting';
+
+            return (
+              <div
+                key={order.id}
+                className="bg-white border border-sky-100 rounded-2xl overflow-hidden shadow-xs"
+              >
+                <div className="p-5 sm:p-6 border-b border-sky-100 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-1">
+                      <span className="font-mono font-semibold text-[#0B2545]">
+                        #{order.orderCode}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatTimestamp(order.createdAt)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
+                      </span>
+                    </div>
+                    <h2 className="font-display text-lg font-bold text-[#0B2545]">
+                      {order.storeName}
+                    </h2>
+                  </div>
+
+                  <div className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${meta.toneClass}`}>
+                    {meta.label}
+                  </div>
+                </div>
+
+                {isQuoting && (
+                  <div className="px-5 sm:px-6 py-3.5 bg-sky-50 border-b border-sky-200 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0B2545]">
+                    <span>
+                      Tu pedido fue recibido. El administrador está revisando tu sector ({order.customerSector || 'informado'}) para sumarte la comisión de envío ($1 a $3) y calcular tu total completo.
+                    </span>
+                    {operatorConfig?.adminWhatsapp && (
+                      <a
+                        href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp, order)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bx-gradient-brand bx-gradient-brand-hover text-white font-semibold rounded-lg transition-all shrink-0"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        Acordar envío por WhatsApp
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {/* Progress Stepper */}
+                {order.status !== 'cancelled' && (
+                  <div className="px-5 sm:px-6 py-4 bg-sky-50/40 border-b border-sky-100">
+                    <div className="grid grid-cols-6 gap-2">
+                      {PROGRESS_STEPS.map((step, idx) => {
+                        const reached = activeStepIndex >= idx;
+                        return (
+                          <div key={step.status} className="flex flex-col gap-1.5">
+                            <div
+                              className={`h-1.5 rounded-full transition-colors ${
+                                reached ? 'bx-gradient-brand' : 'bg-sky-100'
+                              }`}
+                            />
+                            <span
+                              className={`text-[11px] font-medium truncate ${
+                                reached ? 'text-[#0B2545] font-semibold' : 'text-slate-400'
+                              }`}
+                            >
+                              {step.label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="p-5 sm:p-6 space-y-5">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                    <div className="md:col-span-7 space-y-2">
+                      <p className="text-xs font-semibold text-sky-800 mb-2">Detalle de compra</p>
+                      {order.items.map((item, idx) => (
+                        <div
+                          key={`${item.productId}-${idx}`}
+                          className="flex items-center justify-between text-sm text-slate-700"
+                        >
+                          <span>
+                            <strong className="font-mono text-[#0B2545]">{item.quantity}x</strong>{' '}
+                            {item.name} <span className="text-slate-400">({item.unit})</span>
+                          </span>
+                          <span className="font-mono tabular-nums text-[#0B2545]">
+                            {formatMoney(item.price * item.quantity)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="md:col-span-5 bg-sky-50/60 border border-sky-200/80 rounded-xl p-4 space-y-2 text-xs">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Subtotal tienda</span>
+                        <span className="font-mono tabular-nums text-[#0B2545]">
+                          {formatMoney(order.itemsSubtotal)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Envío en moto</span>
+                        {isQuoting ? (
+                          <span className="font-medium text-sky-700">Por asignar ($1–$3)</span>
+                        ) : (
+                          <span className="font-mono tabular-nums text-teal-700 font-semibold">
+                            {formatMoney(order.deliveryFee)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="pt-2 border-t border-sky-200 flex justify-between text-sm font-bold text-[#0B2545]">
+                        <span>{isQuoting ? 'Subtotal actual' : 'Total a pagar'}</span>
+                        <span className="font-mono tabular-nums">{formatMoney(order.totalAmount)}</span>
+                      </div>
+                      {order.customerSector && (
+                        <div className="pt-2 text-slate-600 flex items-start gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-cyan-600" />
+                          <span>Sector: {order.customerSector}</span>
+                        </div>
+                      )}
+                      <div className="text-slate-500 flex items-start gap-1.5">
+                        <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0 text-sky-600" />
+                        <span>Entrega en {order.customerAddress}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Unified Single-Account Payment Details once fee is assigned */}
+                  {!isQuoting && order.status !== 'cancelled' && (
+                    <div className="bg-sky-50/70 border border-cyan-200 rounded-xl p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Wallet className="w-4 h-4 text-sky-700 shrink-0" />
+                          <span className="text-xs font-bold text-[#0B2545]">
+                            Pago completo a una sola cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]})
+                          </span>
+                        </div>
+                        <span className="font-mono text-sm font-bold text-teal-800">
+                          Total: {formatMoney(order.totalAmount)} ({formatMoney(order.itemsSubtotal)} + {formatMoney(order.deliveryFee)} envío)
+                        </span>
+                      </div>
+
+                      {order.paymentMethod === 'efectivo' ? (
+                        <p className="text-xs text-slate-700">
+                          Abonás el total completo de <strong>{formatMoney(order.totalAmount)}</strong> en efectivo al recibir el pedido.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {getAccountDetail(order.paymentMethod) ? (
+                            <div className="bg-white border border-sky-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
+                              <p className="text-xs text-slate-800 whitespace-pre-wrap break-words">
+                                {getAccountDetail(order.paymentMethod)}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopyAccount(
+                                    `${order.id}-${order.paymentMethod}`,
+                                    getAccountDetail(order.paymentMethod),
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-[#0B2545] text-white rounded-md hover:bg-sky-800 shrink-0"
+                              >
+                                {copiedKey === `${order.id}-${order.paymentMethod}` ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-cyan-300" />
+                                    Copiado
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    Copiar datos
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-600">
+                              Consultá los datos de {PAYMENT_METHOD_LABELS[order.paymentMethod]} por el chat o WhatsApp para completar el pago único.
+                            </p>
+                          )}
+
+                          {/* Show any other configured accounts in case customer prefers another option */}
+                          {operatorConfig && (
+                            <div className="flex flex-wrap gap-2 text-[11px] text-slate-600">
+                              {(['pago_movil', 'transferencia', 'zelle', 'binance'] as PaymentMethod[])
+                                .filter((m) => m !== order.paymentMethod && Boolean(getAccountDetail(m)))
+                                .map((altMethod) => (
+                                  <div
+                                    key={altMethod}
+                                    className="bg-white border border-sky-200 rounded-md px-2.5 py-1.5"
+                                  >
+                                    <strong className="text-[#0B2545]">{PAYMENT_METHOD_LABELS[altMethod]}:</strong>{' '}
+                                    <span>{getAccountDetail(altMethod)}</span>
+                                  </div>
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {operatorConfig?.paymentNotes && (
+                        <p className="text-[11px] text-sky-900">{operatorConfig.paymentNotes}</p>
+                      )}
+
+                      {/* In-App Payment Reference & Capture Uploader */}
+                      {order.paymentMethod !== 'efectivo' && (
+                        <div className="bg-white border border-sky-200 rounded-lg p-3.5 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#0B2545] flex items-center gap-1.5">
+                              <Receipt className="w-3.5 h-3.5 text-sky-600" />
+                              Anotar referencia y enviar capture en la aplicación
+                            </span>
+                            {(order.paymentReference || order.paymentReceiptPhoto) && (
+                              <span className="text-[11px] font-semibold text-teal-700">
+                                Comprobante cargado
+                              </span>
+                            )}
+                          </div>
+
+                          {(order.paymentReference || order.paymentReceiptPhoto) && (
+                            <div className="flex flex-wrap items-center gap-3 bg-teal-50/70 border border-teal-200 rounded-lg p-2.5 text-xs">
+                              {order.paymentReceiptPhoto && (
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxPhoto(order.paymentReceiptPhoto || null)}
+                                  className="w-12 h-12 rounded-md border border-teal-300 bg-white overflow-hidden shrink-0"
+                                >
+                                  <img
+                                    src={order.paymentReceiptPhoto}
+                                    alt="Capture enviado"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                {order.paymentReference && (
+                                  <p className="font-mono font-semibold text-[#0B2545]">
+                                    Referencia: {order.paymentReference}
+                                  </p>
+                                )}
+                                <p className="text-[11px] text-teal-800">
+                                  Ya quedó visible para el administrador en este pedido y en el chat.
+                                </p>
+                              </div>
+                            </div>
+                          )}
+
+                          {order.status !== 'delivered' && (
+                            <div className="space-y-2.5">
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                <div className="sm:col-span-6">
+                                    <input
+                                      type="text"
+                                      value={refInputs[order.id] ?? order.paymentReference ?? ''}
+                                      onChange={(e) => updateRefInput(order.id, e.target.value)}
+                                      maxLength={BLUEPRINT_LIMITS.PAYMENT_REF_MAX}
+                                      placeholder="Nro. de referencia del pago (ej. 123456)"
+                                      className="w-full px-3 py-2 text-xs font-mono border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                                    />
+                                </div>
+
+                                <div className="sm:col-span-3">
+                                  <label className="w-full cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-sky-50 border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-100 transition-colors">
+                                    <Camera className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+                                    <span className="truncate">
+                                      {captureInputs[order.id] || order.paymentReceiptPhoto
+                                        ? 'Cambiar capture'
+                                        : 'Subir capture'}
+                                    </span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        void handleProofCaptureUpload(order.id, file);
+                                        e.target.value = '';
+                                      }}
+                                    />
+                                  </label>
+                                </div>
+
+                                <div className="sm:col-span-3">
+                                  <button
+                                    type="button"
+                                    disabled={savingProofId === order.id}
+                                    onClick={() => void handleSubmitPaymentProof(order)}
+                                    className="w-full px-3 py-2 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg transition-all disabled:opacity-50"
+                                  >
+                                    {savingProofId === order.id ? 'Enviando...' : 'Enviar comprobante'}
+                                  </button>
+                                </div>
+                              </div>
+
+                              {captureInputs[order.id] && (
+                                <div className="flex items-center gap-2 text-[11px] text-slate-600">
+                                  <img
+                                    src={captureInputs[order.id]}
+                                    alt="Vista previa de capture"
+                                    className="w-10 h-10 rounded object-cover border border-sky-200"
+                                  />
+                                  <span>Capture seleccionado listo para guardar y enviar al chat.</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCaptureInputs((prev) => ({ ...prev, [order.id]: '' }))
+                                    }
+                                    className="text-red-700 hover:underline ml-auto"
+                                  >
+                                    Quitar
+                                  </button>
+                                </div>
+                              )}
+
+                              {proofErrors[order.id] && (
+                                <p className="text-[11px] text-red-700">{proofErrors[order.id]}</p>
+                              )}
+                              {proofSavedId === order.id && (
+                                <p className="text-[11px] text-teal-700 font-semibold">
+                                  Comprobante y referencia enviados al administrador.
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {operatorConfig?.adminWhatsapp && (
+                        <div className="pt-1 flex justify-end">
+                          <a
+                            href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp, order)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 text-white text-xs font-semibold rounded-lg hover:bg-teal-700 transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            También enviar por WhatsApp
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Real-time Location Chat */}
+                  {order.status !== 'cancelled' && (
+                    <OrderLocationChat
+                      orderId={order.id}
+                      orderCode={order.orderCode}
+                      customerId={order.customerId}
+                      user={user}
+                      isAdmin={false}
+                      defaultExpanded={isQuoting}
+                      adminWhatsapp={operatorConfig?.adminWhatsapp}
+                      order={order}
+                    />
+                  )}
+                </div>
+
+                {(order.status === 'quoting' || order.status === 'new') && (
+                  <div className="px-5 sm:px-6 py-3 bg-sky-50/40 border-t border-sky-100 flex justify-end">
+                    <button
+                      onClick={() => void handleCancelOrder(order)}
+                      disabled={cancellingId === order.id}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-red-700 hover:text-red-800 disabled:opacity-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      {cancellingId === order.id ? 'Cancelando...' : 'Cancelar pedido'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B2545]/75 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <div
+            className="relative max-w-lg w-full bg-white rounded-2xl p-3 shadow-2xl border border-sky-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxPhoto(null)}
+              aria-label="Cerrar comprobante"
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#0B2545] text-white flex items-center justify-center hover:bg-sky-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={lightboxPhoto}
+              alt="Comprobante ampliado"
+              className="w-full max-h-[78vh] object-contain rounded-xl"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

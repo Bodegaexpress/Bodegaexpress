@@ -1,0 +1,6 @@
+{
+  "name": "BarrioMoto — Bodegas y Delivery en Moto",
+  "description": "Plataforma local para bodegas y verdulerías de barrio con precios reales de tienda (0% comisión en productos) y entregas rápidas en moto.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,717 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { onIdTokenChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { BellRing, LogIn, LogOut, ShoppingCart } from 'lucide-react';
+import { AuthModal, type AuthModalMode } from './components/AuthModal';
+import { CartDrawer } from './components/CartDrawer';
+import { CustomerOrdersView } from './components/CustomerOrdersView';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { FleetOperatorView } from './components/FleetOperatorView';
+import { MerchantPortalView } from './components/MerchantPortalView';
+import { StorefrontView } from './components/StorefrontView';
+import {
+  auth,
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+} from './lib/firebase';
+import { playOrderAlertChime, triggerBrowserNotification } from './lib/notifications';
+import {
+  formatMoney,
+  type AppView,
+  type CartItem,
+  type OperatorConfig,
+  type Order,
+  type Product,
+  type Store,
+} from './types';
+
+const CART_STORAGE_KEY = 'bx_cart_v1';
+const ACTIVE_VIEW_STORAGE_KEY = 'bx_active_view_v1';
+const CART_OPEN_STORAGE_KEY = 'bx_cart_open_v1';
+
+function readStoredCart(): CartItem[] {
+  try {
+    const raw = localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is CartItem =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            item.product &&
+            typeof item.product.id === 'string' &&
+            typeof item.product.storeId === 'string' &&
+            typeof item.product.price === 'number' &&
+            typeof item.quantity === 'number' &&
+            item.quantity > 0,
+        ),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function readStoredActiveView(): AppView {
+  try {
+    const raw = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY);
+    if (raw === 'storefront' || raw === 'my_orders' || raw === 'merchant' || raw === 'fleet') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'storefront';
+}
+
+function readStoredCartOpen(hasItems: boolean): boolean {
+  if (!hasItems) return false;
+  try {
+    return sessionStorage.getItem(CART_OPEN_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function BarrioMotoApp() {
+  const [user, setUser] = useState<User | null>(null);
+  const [userVersion, setUserVersion] = useState(0);
+  const [authReady, setAuthReady] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('register');
+  const [activeView, setActiveView] = useState<AppView>(() => readStoredActiveView());
+
+  const [stores, setStores] = useState<Store[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+
+  const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
+  const [customerOrdersLoading, setCustomerOrdersLoading] = useState(false);
+
+  const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [operatorConfig, setOperatorConfig] = useState<OperatorConfig | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [liveAdminBanner, setLiveAdminBanner] = useState<Order | null>(null);
+
+  const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
+  const [fleetTargetStoreId, setFleetTargetStoreId] = useState<string | null>(null);
+  const [fleetInitialTab, setFleetInitialTab] = useState<'dispatch' | 'stores'>('dispatch');
+  const [cart, setCart] = useState<CartItem[]>(() => readStoredCart());
+  const [cartOpen, setCartOpen] = useState<boolean>(() => readStoredCartOpen(readStoredCart().length > 0));
+  const [justPlacedOrderCode, setJustPlacedOrderCode] = useState<string | null>(null);
+
+  const seenAdminOrderIdsRef = useRef<Set<string>>(new Set());
+  const seenReadyOrderIdsRef = useRef<Set<string>>(new Set());
+  const adminInitRef = useRef(false);
+
+  const isEmailVerified = Boolean(user?.emailVerified);
+
+  const isAdmin = useMemo(() => {
+    return Boolean(
+      user &&
+        isEmailVerified &&
+        user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase(),
+    );
+  }, [user, isEmailVerified, userVersion]);
+
+  useEffect(() => {
+    const unsub = onIdTokenChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setUserVersion((v) => v + 1);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  // Public Storefront Subscriptions (stores & products with isActive == true)
+  useEffect(() => {
+    setCatalogLoading(true);
+
+    const storesQuery = query(collection(db, 'stores'), where('isActive', '==', true));
+    const unsubStores = onSnapshot(
+      storesQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Store)
+          .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        setStores(list);
+        setCatalogLoading(false);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'stores'),
+    );
+
+    const productsQuery = query(collection(db, 'products'), where('isActive', '==', true));
+    const unsubProducts = onSnapshot(
+      productsQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Product)
+          .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        setProducts(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'products'),
+    );
+
+    return () => {
+      unsubStores();
+      unsubProducts();
+    };
+  }, []);
+
+  // Customer Orders Subscription
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) {
+      setCustomerOrders([]);
+      setCustomerOrdersLoading(false);
+      return;
+    }
+
+    setCustomerOrdersLoading(true);
+    const q = query(collection(db, 'orders'), where('customerId', '==', user.uid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Order)
+          .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+        setCustomerOrders(list);
+        setCustomerOrdersLoading(false);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+    );
+
+    return () => unsub();
+  }, [authReady, user, userVersion]);
+
+  // Operator WhatsApp & Payment Accounts Configuration (verified users can read)
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) {
+      setOperatorConfig(null);
+      return;
+    }
+
+    const unsub = onSnapshot(
+      doc(db, 'operatorConfig', 'main'),
+      (snap) => {
+        if (snap.exists()) {
+          setOperatorConfig(snap.data() as OperatorConfig);
+        } else {
+          setOperatorConfig(null);
+        }
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, 'operatorConfig/main'),
+    );
+
+    return () => unsub();
+  }, [authReady, user, userVersion]);
+
+  // Fleet Admin / Moto Driver Real-Time Orders & Alert Listener
+  useEffect(() => {
+    if (!authReady || !isAdmin) {
+      setAdminOrders([]);
+      adminInitRef.current = false;
+      return;
+    }
+
+    const unsub = onSnapshot(
+      collection(db, 'orders'),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Order)
+          .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+        if (adminInitRef.current) {
+          for (const ord of list) {
+            if (!seenAdminOrderIdsRef.current.has(ord.id) && (ord.status === 'quoting' || ord.status === 'new')) {
+              setLiveAdminBanner(ord);
+              if (soundEnabled) playOrderAlertChime('new_order');
+              triggerBrowserNotification(
+                ord.status === 'quoting'
+                  ? `Nuevo pedido por cotizar #${ord.orderCode}`
+                  : `Nuevo pedido para moto #${ord.orderCode}`,
+                `${ord.storeName} · Sector: ${ord.customerSector || ord.customerAddress}`,
+              );
+            } else if (ord.status === 'ready' && !seenReadyOrderIdsRef.current.has(ord.id)) {
+              setLiveAdminBanner(ord);
+              if (soundEnabled) playOrderAlertChime('ready_pickup');
+              triggerBrowserNotification(
+                `Pedido #${ord.orderCode} listo para retirar`,
+                `${ord.storeName} ya preparó la bolsa para la moto.`,
+              );
+            }
+          }
+        }
+
+        seenAdminOrderIdsRef.current = new Set(list.map((o) => o.id));
+        seenReadyOrderIdsRef.current = new Set(
+          list.filter((o) => o.status === 'ready').map((o) => o.id),
+        );
+        adminInitRef.current = true;
+        setAdminOrders(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+    );
+
+    return () => unsub();
+  }, [authReady, isAdmin, soundEnabled]);
+
+  const handleSignInGoogle = async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      console.error('Auth error:', error);
+    }
+  };
+
+  const handleOpenAuth = (mode: AuthModalMode = 'register') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!auth.currentUser) return;
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    setUser(auth.currentUser);
+    setUserVersion((v) => v + 1);
+  };
+
+  const handleSignOut = async () => {
+    await signOut(auth);
+  };
+
+  const cartStoreId = cart.length > 0 ? cart[0].product.storeId : null;
+  const cartStore = useMemo(
+    () => stores.find((s) => s.id === cartStoreId) || null,
+    [stores, cartStoreId],
+  );
+  const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const cartSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const activeAdminOrdersCount = useMemo(
+    () => adminOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length,
+    [adminOrders],
+  );
+  const activeCustomerOrders = useMemo(
+    () => customerOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)),
+    [customerOrders],
+  );
+
+  useEffect(() => {
+    try {
+      if (cart.length === 0) {
+        localStorage.removeItem(CART_STORAGE_KEY);
+      } else {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(ACTIVE_VIEW_STORAGE_KEY, activeView);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [activeView]);
+
+  useEffect(() => {
+    try {
+      if (cartOpen && cart.length > 0) {
+        sessionStorage.setItem(CART_OPEN_STORAGE_KEY, '1');
+      } else {
+        sessionStorage.removeItem(CART_OPEN_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [cartOpen, cart.length]);
+
+  const handleAddToCart = (product: Product) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.product.id === product.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i,
+        );
+      }
+      return [...prev, { product, quantity: 1 }];
+    });
+  };
+
+  const handleUpdateQty = (productId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((i) =>
+          i.product.id === productId ? { ...i, quantity: i.quantity + delta } : i,
+        )
+        .filter((i) => i.quantity > 0),
+    );
+  };
+
+  const handleClearCartAndAdd = (product: Product) => {
+    setCart([{ product, quantity: 1 }]);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bx-hero-canvas text-slate-900">
+      {/* Top Bar Contract: 3 zones separated by gap-8 */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-sky-100 shadow-[0_1px_12px_rgba(3,105,161,0.06)]">
+        <div className="h-0.5 w-full bx-gradient-brand" aria-hidden="true" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Brand icon & wordmark */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('storefront');
+              setSelectedStoreId(null);
+            }}
+            className="inline-flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight text-[#0B2545] whitespace-nowrap shrink-0 group"
+          >
+            <img
+              src="/assets/aistudio/9c316766-0a27-4160-a9ea-b88e1421ae00_1986b895.jpeg"
+              alt="Icono BODEGA EXPRESS"
+              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-cyan-200 ring-1 ring-sky-100 transition-transform duration-200 group-hover:scale-105"
+            />
+            <span>
+              BODEGA <span className="text-sky-600">EXPRESS</span>
+            </span>
+          </button>
+
+          {/* Zone 2: 4 clean single-line navigation links */}
+          <nav
+            aria-label="Navegación principal"
+            className="flex items-center gap-5 sm:gap-7 overflow-x-auto text-sm font-medium"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveView('storefront')}
+              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
+                activeView === 'storefront'
+                  ? 'text-[#0B2545] font-semibold border-cyan-500'
+                  : 'text-slate-600 border-transparent hover:text-sky-700'
+              }`}
+            >
+              Tiendas
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('my_orders')}
+              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
+                activeView === 'my_orders'
+                  ? 'text-[#0B2545] font-semibold border-cyan-500'
+                  : 'text-slate-600 border-transparent hover:text-sky-700'
+              }`}
+            >
+              Mis Pedidos{activeCustomerOrders.length > 0 ? ` (${activeCustomerOrders.length})` : ''}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('merchant')}
+              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
+                activeView === 'merchant'
+                  ? 'text-[#0B2545] font-semibold border-cyan-500'
+                  : 'text-slate-600 border-transparent hover:text-sky-700'
+              }`}
+            >
+              Panel Comercio
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('fleet')}
+              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
+                activeView === 'fleet'
+                  ? 'text-[#0B2545] font-semibold border-cyan-500'
+                  : 'text-slate-600 border-transparent hover:text-sky-700'
+              }`}
+            >
+              Flota Moto{isAdmin && activeAdminOrdersCount > 0 ? ` (${activeAdminOrdersCount})` : ''}
+            </button>
+          </nav>
+
+          {/* Zone 3: 1 primary action */}
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg shadow-sm shadow-sky-900/15 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0"
+            >
+              <ShoppingCart className="w-4 h-4 text-cyan-100" />
+              <span>Carrito</span>
+              {cartCount > 0 && (
+                <span className="font-mono tabular-nums text-cyan-100">
+                  ({cartCount}) · {formatMoney(cartSubtotal)}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Workspace Account Strip (outside <header> per Top Bar Contract) */}
+      <div className="bg-white/80 backdrop-blur-sm border-b border-sky-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="text-slate-600 flex items-center gap-2">
+            {user ? (
+              <>
+                <span>
+                  Sesión iniciada como <strong className="text-[#0B2545]">{user.email}</strong>
+                </span>
+                {!user.emailVerified && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleRefreshVerification()}
+                      className="text-amber-700 hover:text-amber-900 font-medium underline underline-offset-2"
+                    >
+                      Verificar correo
+                    </button>
+                  </>
+                )}
+                {isAdmin && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-teal-700 font-semibold">Operador Flota Moto</span>
+                  </>
+                )}
+              </>
+            ) : (
+              <span>Explorando comercios del barrio · Precios reales sin recargos</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-4">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="inline-flex items-center gap-1.5 text-slate-600 hover:text-blue-800 font-medium transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Cerrar sesión
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleOpenAuth('register')}
+                  className="text-sky-700 hover:text-teal-600 font-semibold transition-colors"
+                >
+                  Crear cuenta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenAuth('login')}
+                  className="inline-flex items-center gap-1.5 text-[#0B2545] hover:text-sky-700 font-medium transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  Ingresar
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Live Fleet Alert Banner for Operator when a new order arrives */}
+      {isAdmin && liveAdminBanner && (
+        <div className="bg-gradient-to-r from-sky-900 via-blue-800 to-teal-700 text-white border-b border-cyan-500/30 animate-bx-enter">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2">
+              <BellRing className="w-4 h-4 text-cyan-300 shrink-0" />
+              <span>
+                <strong className="font-semibold">
+                  Nuevo pedido #{liveAdminBanner.orderCode} ({liveAdminBanner.storeName})
+                </strong>{' '}
+                —{' '}
+                {liveAdminBanner.status === 'quoting'
+                  ? `Agregá envío ($1–$3) · Sector: ${liveAdminBanner.customerSector || liveAdminBanner.customerAddress}`
+                  : liveAdminBanner.status === 'ready'
+                    ? 'Listo para retirar en tienda'
+                    : 'Pedido confirmado'}
+                {liveAdminBanner.status !== 'quoting' && (
+                  <>
+                    {' '}· Envío <span className="font-mono text-cyan-200">{formatMoney(liveAdminBanner.deliveryFee)}</span>
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setFleetInitialTab('dispatch');
+                  setActiveView('fleet');
+                  setLiveAdminBanner(null);
+                }}
+                className="font-semibold text-cyan-200 hover:text-white underline underline-offset-2"
+              >
+                {liveAdminBanner.status === 'quoting' ? 'Asignar envío ahora' : 'Abrir despacho moto'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLiveAdminBanner(null)}
+                className="text-sky-200 hover:text-white"
+              >
+                Ocultar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Active Customer Order Recovery Banner */}
+      {activeCustomerOrders.length > 0 && activeView !== 'my_orders' && (
+        <div className="bg-sky-50 border-b border-cyan-200 animate-bx-enter">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0B2545]">
+            <span>
+              Tenés{' '}
+              <strong>
+                {activeCustomerOrders.length === 1
+                  ? `un pedido activo (#${activeCustomerOrders[0].orderCode})`
+                  : `${activeCustomerOrders.length} pedidos activos`}
+              </strong>{' '}
+              en curso.
+              {activeCustomerOrders[0].status === 'new' &&
+              activeCustomerOrders[0].paymentMethod !== 'efectivo' &&
+              !activeCustomerOrders[0].paymentReference &&
+              !activeCustomerOrders[0].paymentReceiptPhoto
+                ? ' Ya tiene tarifa asignada: ingresá para anotar tu referencia o subir el capture.'
+                : ' Seguí el estado, tarifa y chat en vivo desde Mis Pedidos.'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveView('my_orders')}
+              className="px-3.5 py-1.5 bx-gradient-brand bx-gradient-brand-hover text-white font-semibold rounded-lg transition-all shrink-0"
+            >
+              Ir a Mis Pedidos
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="flex-1">
+        {activeView === 'storefront' && (
+          <StorefrontView
+            stores={stores}
+            products={products}
+            loading={catalogLoading}
+            cart={cart}
+            cartStoreId={cartStoreId}
+            selectedStoreId={selectedStoreId}
+            onSelectStore={setSelectedStoreId}
+            onAddToCart={handleAddToCart}
+            onUpdateQty={handleUpdateQty}
+            onClearCartAndAdd={handleClearCartAndAdd}
+            onOpenCart={() => setCartOpen(true)}
+            isAdmin={isAdmin}
+            onNavigateToFleet={(targetStoreId) => {
+              if (targetStoreId) {
+                setFleetTargetStoreId(targetStoreId);
+                setFleetInitialTab('stores');
+              } else {
+                setFleetInitialTab('stores');
+              }
+              setActiveView('fleet');
+            }}
+          />
+        )}
+
+        {activeView === 'my_orders' && (
+          <CustomerOrdersView
+            user={user}
+            orders={customerOrders}
+            loading={customerOrdersLoading}
+            justPlacedOrderCode={justPlacedOrderCode}
+            operatorConfig={operatorConfig}
+            onOpenAuth={handleOpenAuth}
+            onRefreshVerification={handleRefreshVerification}
+            onExploreStores={() => {
+              setActiveView('storefront');
+              setJustPlacedOrderCode(null);
+            }}
+          />
+        )}
+
+        {activeView === 'merchant' && (
+          <MerchantPortalView
+            user={user}
+            isAdmin={isAdmin}
+            stores={stores}
+            products={products}
+            adminOrders={adminOrders}
+            onSignIn={handleSignInGoogle}
+          />
+        )}
+
+        {activeView === 'fleet' && (
+          <FleetOperatorView
+            user={user}
+            isAdmin={isAdmin}
+            stores={stores}
+            products={products}
+            orders={adminOrders}
+            operatorConfig={operatorConfig}
+            soundEnabled={soundEnabled}
+            onToggleSound={() => setSoundEnabled((prev) => !prev)}
+            onSignIn={handleSignInGoogle}
+            initialSubTab={fleetInitialTab}
+            initialStoreId={fleetTargetStoreId}
+          />
+        )}
+      </main>
+
+      {/* Quiet Footer */}
+      <footer className="bg-white border-t border-sky-100 mt-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+          <span className="font-medium text-[#0B2545]">
+            BODEGA <span className="text-sky-600">EXPRESS</span> · Red local de bodegas, verdulerías y entregas en moto
+          </span>
+          <span className="text-teal-700 font-medium">
+            0% comisión sobre el precio de tienda · Tarifa clara de envío
+          </span>
+        </div>
+      </footer>
+
+      <CartDrawer
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        cart={cart}
+        store={cartStore}
+        user={user}
+        operatorConfig={operatorConfig}
+        onOpenAuth={handleOpenAuth}
+        onRefreshVerification={handleRefreshVerification}
+        onUpdateQty={handleUpdateQty}
+        onClearCart={() => setCart([])}
+        onOrderSuccess={(orderCode) => {
+          setCartOpen(false);
+          setJustPlacedOrderCode(orderCode);
+          setActiveView('my_orders');
+        }}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setAuthModalOpen(false)}
+        onSignInGoogle={handleSignInGoogle}
+      />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <BarrioMotoApp />
+    </ErrorBoundary>
+  );
+}

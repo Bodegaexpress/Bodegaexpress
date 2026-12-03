@@ -1,0 +1,695 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { type User } from 'firebase/auth';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import {
+  Bike,
+  CheckCircle2,
+  ExternalLink,
+  LocateFixed,
+  LogIn,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
+  Minus,
+  Plus,
+  ShoppingCart,
+  Trash2,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
+import {
+  BLUEPRINT_LIMITS,
+  formatMoney,
+  PAYMENT_METHOD_LABELS,
+  sanitizeText,
+  type CartItem,
+  type OperatorConfig,
+  type PaymentMethod,
+  type Store,
+} from '../types';
+import { type AuthModalMode } from './AuthModal';
+import { EmailVerificationNotice } from './EmailVerificationNotice';
+
+interface CartDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  cart: CartItem[];
+  store: Store | null;
+  user: User | null;
+  operatorConfig: OperatorConfig | null;
+  onOpenAuth: (mode: AuthModalMode) => void;
+  onRefreshVerification: () => Promise<void>;
+  onUpdateQty: (productId: string, delta: number) => void;
+  onClearCart: () => void;
+  onOrderSuccess: (orderCode: string) => void;
+}
+
+const CHECKOUT_DRAFT_KEY = 'bx_checkout_draft_v1';
+
+interface CheckoutDraft {
+  customerName?: string;
+  customerPhone?: string;
+  customerSector?: string;
+  customerAddress?: string;
+  customerCoords?: string;
+  initialChatMessage?: string;
+  customerNotes?: string;
+  paymentMethod?: PaymentMethod;
+}
+
+function readCheckoutDraft(): CheckoutDraft {
+  try {
+    const raw = localStorage.getItem(CHECKOUT_DRAFT_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as CheckoutDraft) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function CartDrawer({
+  isOpen,
+  onClose,
+  cart,
+  store,
+  user,
+  operatorConfig,
+  onOpenAuth,
+  onRefreshVerification,
+  onUpdateQty,
+  onClearCart,
+  onOrderSuccess,
+}: CartDrawerProps) {
+  const [initialDraft] = useState<CheckoutDraft>(() => readCheckoutDraft());
+  const [customerName, setCustomerName] = useState(
+    initialDraft.customerName || user?.displayName || '',
+  );
+  const [customerPhone, setCustomerPhone] = useState(initialDraft.customerPhone || '');
+  const [customerSector, setCustomerSector] = useState(initialDraft.customerSector || '');
+  const [customerAddress, setCustomerAddress] = useState(initialDraft.customerAddress || '');
+  const [customerCoords, setCustomerCoords] = useState(initialDraft.customerCoords || '');
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState('');
+  const [initialChatMessage, setInitialChatMessage] = useState(
+    initialDraft.initialChatMessage || '',
+  );
+  const [customerNotes, setCustomerNotes] = useState(initialDraft.customerNotes || '');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    initialDraft.paymentMethod || 'pago_movil',
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (user?.displayName && !customerName) {
+      setCustomerName(user.displayName);
+    }
+  }, [user, customerName]);
+
+  useEffect(() => {
+    try {
+      const draft: CheckoutDraft = {
+        customerName,
+        customerPhone,
+        customerSector,
+        customerAddress,
+        customerCoords,
+        initialChatMessage,
+        customerNotes,
+        paymentMethod,
+      };
+      localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    customerName,
+    customerPhone,
+    customerSector,
+    customerAddress,
+    customerCoords,
+    initialChatMessage,
+    customerNotes,
+    paymentMethod,
+  ]);
+
+  if (!isOpen) return null;
+
+  const itemsSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const estimatedOtherAppMarkup = itemsSubtotal * 0.25;
+
+  const handleShareGps = () => {
+    setGpsStatus('');
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsStatus('Tu navegador no admite ubicación GPS automática. Podés escribir tu sector y referencias en el chat.');
+      return;
+    }
+
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = `${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
+        setCustomerCoords(coords);
+        setGpsStatus('Ubicación GPS lista para enviar al administrador.');
+        setLocatingGps(false);
+      },
+      () => {
+        setGpsStatus('No pudimos obtener el GPS. Escribí tu sector y usá el chat de ubicación.');
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+
+    if (!user) {
+      setFormError('Iniciá sesión con Google en 1 clic para confirmar tu pedido.');
+      return;
+    }
+    if (!store || cart.length === 0) return;
+    if (!store.isOpen) {
+      setFormError('Este comercio acaba de cerrar y no está recibiendo pedidos.');
+      return;
+    }
+
+    const cleanName = sanitizeText(customerName || user.displayName || '', BLUEPRINT_LIMITS.NAME_MAX);
+    const cleanPhone = sanitizeText(customerPhone, BLUEPRINT_LIMITS.PHONE_MAX);
+    const cleanSector = sanitizeText(customerSector, BLUEPRINT_LIMITS.SECTOR_MAX);
+    const cleanAddress = sanitizeText(customerAddress, BLUEPRINT_LIMITS.ADDRESS_MAX);
+    const cleanCoords = sanitizeText(customerCoords, BLUEPRINT_LIMITS.COORDS_MAX);
+    const cleanNotes = sanitizeText(customerNotes, BLUEPRINT_LIMITS.NOTES_MAX);
+    const cleanChatMsg = sanitizeText(initialChatMessage, BLUEPRINT_LIMITS.MESSAGE_MAX);
+
+    if (cleanName.length < BLUEPRINT_LIMITS.NAME_MIN) {
+      setFormError('Ingresá tu nombre completo (mínimo 2 caracteres).');
+      return;
+    }
+    if (cleanPhone.length < BLUEPRINT_LIMITS.PHONE_MIN) {
+      setFormError('Ingresá un teléfono o WhatsApp válido para avisarte al llegar.');
+      return;
+    }
+    if (cleanSector.length < BLUEPRINT_LIMITS.SECTOR_MIN) {
+      setFormError('Indicá tu sector o barrio para que el administrador calcule tu tarifa ($1, $2 o $3).');
+      return;
+    }
+    if (cleanAddress.length < BLUEPRINT_LIMITS.ADDRESS_MIN) {
+      setFormError('Ingresá la dirección exacta de entrega.');
+      return;
+    }
+
+    setSubmitting(true);
+    const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const orderCode = `BM-${String(Date.now()).slice(-4)}`;
+    const subtotalFixed = Number(itemsSubtotal.toFixed(2));
+    const boundedItems = cart.slice(0, BLUEPRINT_LIMITS.MAX_ORDER_ITEMS).map((c) => ({
+      productId: c.product.id,
+      name: sanitizeText(c.product.name, BLUEPRINT_LIMITS.NAME_MAX),
+      unit: sanitizeText(c.product.unit, BLUEPRINT_LIMITS.UNIT_MAX),
+      price: Number(c.product.price),
+      quantity: c.quantity,
+    }));
+
+    try {
+      await setDoc(doc(db, 'orders', orderId), {
+        orderCode,
+        storeId: store.id,
+        storeName: sanitizeText(store.name, BLUEPRINT_LIMITS.NAME_MAX),
+        merchantUid: store.merchantUid || '',
+        customerId: user.uid,
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        customerAddress: cleanAddress,
+        customerSector: cleanSector,
+        customerCoords: cleanCoords,
+        customerNotes: cleanNotes,
+        paymentMethod,
+        items: boundedItems,
+        itemsSubtotal: subtotalFixed,
+        deliveryFee: 0,
+        totalAmount: subtotalFixed,
+        status: 'quoting',
+        merchantNotified: false,
+        paymentReference: '',
+        paymentReceiptPhoto: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (cleanChatMsg.length > 0) {
+        const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        try {
+          await setDoc(doc(db, 'orders', orderId, 'messages', msgId), {
+            orderId,
+            customerId: user.uid,
+            senderId: user.uid,
+            senderName: cleanName,
+            senderRole: 'customer',
+            text: cleanChatMsg,
+            createdAt: serverTimestamp(),
+          });
+        } catch (chatErr) {
+          console.error('Error sending initial order chat message:', chatErr);
+        }
+      }
+
+      try {
+        const idToken = await user.getIdToken();
+        void notifyAdminOrderByEmail(idToken, {
+          eventType: 'new_order',
+          orderCode,
+          storeName: sanitizeText(store.name, BLUEPRINT_LIMITS.NAME_MAX),
+          customerName: cleanName,
+          customerPhone: cleanPhone,
+          customerSector: cleanSector,
+          customerAddress: cleanAddress,
+          customerCoords: cleanCoords,
+          customerNotes: cleanNotes,
+          paymentMethod: PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod,
+          itemsSubtotal: subtotalFixed,
+          deliveryFee: 0,
+          totalAmount: subtotalFixed,
+          items: boundedItems,
+        });
+      } catch {
+        // Non-blocking notification
+      }
+
+      setInitialChatMessage('');
+      setCustomerNotes('');
+      onClearCart();
+      onOrderSuccess(orderCode);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.CREATE, `orders/${orderId}`);
+      } catch {
+        // Structured error already logged by handleFirestoreError
+      }
+      setFormError(
+        'No pudimos registrar tu pedido en este momento. Verificá tu conexión o que tu correo esté verificado e intentá nuevamente.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#0B2545]/50 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Carrito de compras"
+    >
+      <div className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl border-l border-sky-100 animate-bx-enter">
+        <div className="h-1 w-full bx-gradient-brand" aria-hidden="true" />
+        {/* Drawer Header */}
+        <div className="px-6 py-4 border-b border-sky-100 bg-sky-50/40 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[#0B2545]">Tu carrito</h2>
+            {store && (
+              <p className="text-xs text-sky-700 font-medium mt-0.5">
+                {store.name} · Precio real de tienda
+              </p>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Cerrar carrito"
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-sky-100 hover:text-[#0B2545] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Drawer Content */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {cart.length === 0 || !store ? (
+            <div className="py-16 text-center">
+              <ShoppingCart className="w-10 h-10 text-sky-300 mx-auto mb-3" />
+              <p className="font-display text-base font-semibold text-[#0B2545] mb-1">
+                Tu carrito está vacío
+              </p>
+              <p className="text-sm text-slate-500 max-w-xs mx-auto">
+                Elegí una verdulería, bodega o local de comida rápida y sumá productos al precio exacto del local.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Line Items */}
+              <div className="divide-y divide-sky-50 border-b border-sky-100 pb-4">
+                {cart.map(({ product, quantity }) => (
+                  <div key={product.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#0B2545] truncate">
+                        {product.name}
+                      </p>
+                      <p className="text-xs text-slate-500 font-mono tabular-nums">
+                        {formatMoney(product.price)} · {product.unit}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="inline-flex items-center border border-sky-200 rounded-lg bg-sky-50">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQty(product.id, -1)}
+                          aria-label={`Restar ${product.name}`}
+                          className="w-7 h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-l-lg"
+                        >
+                          {quantity === 1 ? (
+                            <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                          ) : (
+                            <Minus className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <span className="w-6 text-center text-xs font-mono font-semibold text-[#0B2545] tabular-nums">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQty(product.id, 1)}
+                          aria-label={`Sumar ${product.name}`}
+                          className="w-7 h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-r-lg"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <span className="text-sm font-mono font-semibold text-[#0B2545] tabular-nums w-16 text-right">
+                        {formatMoney(product.price * quantity)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Price Transparency Breakdown */}
+              <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-4 space-y-2.5 text-sm">
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>Productos (100% para el comercio)</span>
+                  <span className="font-mono tabular-nums text-[#0B2545]">
+                    {formatMoney(itemsSubtotal)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Bike className="w-3.5 h-3.5 text-teal-600" />
+                    Envío en moto según sector
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-sky-700">
+                    $1, $2 o $3 (a cotizar)
+                  </span>
+                </div>
+                <div className="pt-2.5 border-t border-sky-200 flex items-center justify-between font-semibold text-[#0B2545] text-base">
+                  <span>Subtotal productos</span>
+                  <span className="font-mono tabular-nums">{formatMoney(itemsSubtotal)}</span>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Al enviar tu pedido compartís tu sector o ubicación GPS. El administrador asignará la tarifa exacta ($1, $2 o $3) y podrás escribir referencias en el chat.
+                </p>
+                <p className="text-xs text-teal-700 font-medium pt-0.5 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Ahorrás aprox. {formatMoney(estimatedOtherAppMarkup)} frente a apps que cobran recargo por producto.
+                  </span>
+                </p>
+              </div>
+
+              {/* Checkout Form */}
+              {!user ? (
+                <div className="bg-white border border-sky-200 rounded-xl p-5 text-center space-y-3">
+                  <p className="text-sm font-medium text-[#0B2545]">
+                    Creá tu cuenta o ingresá para enviar tu pedido
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Registrate con tu correo y contraseña para recibir la tarifa de envío y chatear en vivo.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuth('register')}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg transition-all"
+                    >
+                      Registrarme
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuth('login')}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0B2545] text-white text-xs font-semibold rounded-lg hover:bg-sky-900 transition-colors"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      Ingresar
+                    </button>
+                  </div>
+                </div>
+              ) : !user.emailVerified ? (
+                <EmailVerificationNotice
+                  user={user}
+                  onRefreshVerification={onRefreshVerification}
+                  compact
+                />
+              ) : (
+                <form id="checkout-form" onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Tu nombre
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Ej. Laura Gómez"
+                      maxLength={BLUEPRINT_LIMITS.NAME_MAX}
+                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Teléfono / WhatsApp (para avisarte cuando llega la moto)
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="Ej. +54 9 11 5555 1234"
+                      maxLength={BLUEPRINT_LIMITS.PHONE_MAX}
+                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Sector o zona (para asignar envío de $1, $2 o $3)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customerSector}
+                      onChange={(e) => setCustomerSector(e.target.value)}
+                      placeholder="Ej. Sector Centro / Urb. Las Acacias / Zona Norte"
+                      maxLength={BLUEPRINT_LIMITS.SECTOR_MAX}
+                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Dirección exacta y piso/casa
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customerAddress}
+                      onChange={(e) => setCustomerAddress(e.target.value)}
+                      placeholder="Ej. Calle Lavalle 340, Casa 4"
+                      maxLength={BLUEPRINT_LIMITS.ADDRESS_MAX}
+                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                    />
+                  </div>
+
+                  {/* Share GPS Location */}
+                  <div className="bg-sky-50/70 border border-sky-200 rounded-lg p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#0B2545] flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-sky-600" />
+                        Ubicación GPS (opcional)
+                      </span>
+                      {customerCoords && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomerCoords('');
+                            setGpsStatus('');
+                          }}
+                          className="text-[11px] text-slate-500 hover:text-[#0B2545] underline"
+                        >
+                          Quitar GPS
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleShareGps}
+                      disabled={locatingGps}
+                      className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-100/70 transition-colors disabled:opacity-60"
+                    >
+                      <LocateFixed className="w-3.5 h-3.5 text-cyan-600" />
+                      {locatingGps
+                        ? 'Obteniendo ubicación...'
+                        : customerCoords
+                          ? `Ubicación guardada (${customerCoords})`
+                          : 'Compartir mi ubicación GPS actual'}
+                    </button>
+
+                    {gpsStatus && (
+                      <p className="text-[11px] text-teal-800">{gpsStatus}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <span className="inline-flex items-center gap-1">
+                        <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                        Describí dónde estás ubicado para el chat (opcional)
+                      </span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={initialChatMessage}
+                      onChange={(e) => setInitialChatMessage(e.target.value)}
+                      placeholder="Ej. Portón marrón frente a la escuela, a dos cuadras de la avenida..."
+                      maxLength={BLUEPRINT_LIMITS.MESSAGE_MAX}
+                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Wallet className="w-3.5 h-3.5 text-sky-600" />
+                        Método de pago único (productos + envío a una misma cuenta)
+                      </span>
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {(
+                        [
+                          'pago_movil',
+                          'transferencia',
+                          'zelle',
+                          'binance',
+                          ...(operatorConfig?.efectivoEnabled !== false ? (['efectivo'] as const) : []),
+                        ] as PaymentMethod[]
+                      ).map((method) => (
+                        <button
+                          key={method}
+                          type="button"
+                          onClick={() => setPaymentMethod(method)}
+                          className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-all ${
+                            paymentMethod === method
+                              ? 'bx-gradient-brand text-white border-transparent shadow-xs'
+                              : 'bg-white text-slate-700 border-sky-200 hover:bg-sky-50'
+                          }`}
+                        >
+                          {PAYMENT_METHOD_LABELS[method]}
+                        </button>
+                      ))}
+                    </div>
+
+                    {operatorConfig && (
+                      <div className="mt-2.5 bg-sky-50/70 border border-sky-200 rounded-lg p-3 text-xs text-slate-700 space-y-1">
+                        {paymentMethod === 'pago_movil' && operatorConfig.pagoMovil && (
+                          <p className="whitespace-pre-wrap break-words">
+                            <strong className="text-[#0B2545]">Pago Móvil:</strong> {operatorConfig.pagoMovil}
+                          </p>
+                        )}
+                        {paymentMethod === 'transferencia' && operatorConfig.transferencia && (
+                          <p className="whitespace-pre-wrap break-words">
+                            <strong className="text-[#0B2545]">Transferencia:</strong> {operatorConfig.transferencia}
+                          </p>
+                        )}
+                        {paymentMethod === 'zelle' && operatorConfig.zelle && (
+                          <p className="whitespace-pre-wrap break-words">
+                            <strong className="text-[#0B2545]">Zelle:</strong> {operatorConfig.zelle}
+                          </p>
+                        )}
+                        {paymentMethod === 'binance' && operatorConfig.binance && (
+                          <p className="whitespace-pre-wrap break-words">
+                            <strong className="text-[#0B2545]">Binance:</strong> {operatorConfig.binance}
+                          </p>
+                        )}
+                        {paymentMethod === 'efectivo' && (
+                          <p>Pagás el total completo en efectivo al recibir el pedido.</p>
+                        )}
+                        <p className="text-[11px] text-slate-500">
+                          Apenas el administrador sume tu tarifa de envío ($1 a $3), pagarás el total completo a una sola cuenta.
+                        </p>
+                        {operatorConfig.adminWhatsapp && (
+                          <a
+                            href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 pt-1 text-[11px] font-semibold text-teal-700 hover:text-sky-800 underline underline-offset-2"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            Acordar envío por WhatsApp ({operatorConfig.adminWhatsapp})
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Notas para la tienda (opcional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={customerNotes}
+                      onChange={(e) => setCustomerNotes(e.target.value)}
+                      placeholder="Ej. Paltas maduras para hoy, sin cebolla..."
+                      maxLength={BLUEPRINT_LIMITS.NOTES_MAX}
+                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
+                    />
+                  </div>
+
+                  {formError && (
+                    <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                      {formError}
+                    </p>
+                  )}
+                </form>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Drawer Footer */}
+        {cart.length > 0 && store && user && user.emailVerified && (
+          <div className="p-5 border-t border-sky-100 bg-white">
+            <button
+              type="submit"
+              form="checkout-form"
+              disabled={submitting}
+              className="w-full py-3 px-4 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg shadow-sm shadow-sky-900/15 transition-all disabled:opacity-60 flex items-center justify-between gap-2"
+            >
+              <span className="truncate">
+                {submitting ? 'Enviando pedido...' : 'Enviar pedido y pedir tarifa'}
+              </span>
+              <span className="font-mono tabular-nums text-cyan-100 shrink-0">
+                {formatMoney(itemsSubtotal)} + envío
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
