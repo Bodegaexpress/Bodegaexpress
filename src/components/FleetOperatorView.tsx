@@ -165,6 +165,7 @@ export function FleetOperatorView({
   const [deletingStore, setDeletingStore] = useState(false);
   const [receiptLightbox, setReceiptLightbox] = useState<string | null>(null);
   const [copiedRefOrderId, setCopiedRefOrderId] = useState<string | null>(null);
+  const [signInError, setSignInError] = useState('');
   const productFormRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -759,6 +760,27 @@ export function FleetOperatorView({
     }
   };
 
+  const handleFleetGoogleSignIn = async () => {
+    setSignInError('');
+    try {
+      await onSignIn();
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      if (code === 'auth/unauthorized-domain') {
+        setSignInError(
+          `El dominio ${host || 'actual'} aún no está autorizado en tu proyecto de Firebase. Agregalo en Firebase Console → Authentication → Settings → Authorized domains (o probá desde bodegaexpress.vercel.app).`,
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setSignInError('El navegador bloqueó la ventana de Google. Permití las ventanas emergentes e intentá de nuevo.');
+      } else if (code === 'auth/popup-closed-by-user') {
+        setSignInError('Se cerró la ventana de Google antes de completar el ingreso.');
+      } else {
+        setSignInError(`No se pudo iniciar sesión con Google${code ? ` (${code})` : ''}.`);
+      }
+    }
+  };
+
   if (!user) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
@@ -770,8 +792,13 @@ export function FleetOperatorView({
           <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
             Iniciá sesión con la cuenta del operador de la flota ({BOOTSTRAPPED_ADMIN_EMAIL}) para cargar tus tiendas, productos y despachar entregas en moto.
           </p>
+          {signInError && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 max-w-md mx-auto mb-4 text-left leading-relaxed">
+              {signInError}
+            </p>
+          )}
           <button
-            onClick={() => void onSignIn()}
+            onClick={() => void handleFleetGoogleSignIn()}
             className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
           >
             <LogIn className="w-4 h-4" />

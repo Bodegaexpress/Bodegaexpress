@@ -11,16 +11,22 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'montrene2023@gmail.com';
 
+const firestoreDatabaseId = (
+  firebaseConfig as { firestoreDatabaseId?: string }
+).firestoreDatabaseId;
+
 const app = initializeApp(firebaseConfig);
 let dbInstance: Firestore;
 try {
   dbInstance = initializeFirestore(
     app,
     { experimentalAutoDetectLongPolling: true },
-    firebaseConfig.firestoreDatabaseId,
+    firestoreDatabaseId || undefined,
   );
 } catch {
-  dbInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  dbInstance = firestoreDatabaseId
+    ? getFirestore(app, firestoreDatabaseId)
+    : getFirestore(app);
 }
 export const db = dbInstance;
 export const auth = getAuth(app);

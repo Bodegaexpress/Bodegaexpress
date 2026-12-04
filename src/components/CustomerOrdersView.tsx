@@ -44,6 +44,7 @@ interface CustomerOrdersViewProps {
   justPlacedOrderCode: string | null;
   operatorConfig: OperatorConfig | null;
   onOpenAuth: (mode: AuthModalMode) => void;
+  onSignInGoogle: () => Promise<void>;
   onRefreshVerification: () => Promise<void>;
   onExploreStores: () => void;
 }
@@ -77,6 +78,7 @@ export function CustomerOrdersView({
   justPlacedOrderCode,
   operatorConfig,
   onOpenAuth,
+  onSignInGoogle,
   onRefreshVerification,
   onExploreStores,
 }: CustomerOrdersViewProps) {
@@ -88,6 +90,8 @@ export function CustomerOrdersView({
   const [savingProofId, setSavingProofId] = useState<string | null>(null);
   const [proofSavedId, setProofSavedId] = useState<string | null>(null);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const [googleSigningIn, setGoogleSigningIn] = useState(false);
+  const [googleError, setGoogleError] = useState('');
 
   const updateRefInput = (orderId: string, value: string) => {
     setRefInputs((prev) => {
@@ -257,12 +261,46 @@ export function CustomerOrdersView({
             Seguimiento de tus pedidos
           </h1>
           <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
-            Registrate o ingresá con tu correo y contraseña para compartir tu ubicación por chat, ver tu tarifa de envío asignada y seguir tu moto en vivo.
+            Ingresá con Google o con tu correo para compartir tu ubicación por chat, ver tu tarifa de envío asignada y seguir tu moto en vivo.
           </p>
+          {googleError && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 max-w-md mx-auto mb-4 text-left leading-relaxed">
+              {googleError}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
+              type="button"
+              disabled={googleSigningIn}
+              onClick={() => {
+                setGoogleError('');
+                setGoogleSigningIn(true);
+                void onSignInGoogle()
+                  .catch((err) => {
+                    const code = (err as { code?: string })?.code;
+                    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+                    if (code === 'auth/unauthorized-domain') {
+                      setGoogleError(
+                        `El dominio ${host || 'actual'} no está autorizado en Firebase Authentication → Settings → Authorized domains.`,
+                      );
+                    } else if (code === 'auth/popup-blocked') {
+                      setGoogleError('El navegador bloqueó la ventana emergente de Google. Permití ventanas emergentes e intentá de nuevo.');
+                    } else if (code === 'auth/popup-closed-by-user') {
+                      setGoogleError('Se cerró la ventana de Google antes de completar el ingreso.');
+                    } else {
+                      setGoogleError(`No se pudo iniciar con Google${code ? ` (${code})` : ''}.`);
+                    }
+                  })
+                  .finally(() => setGoogleSigningIn(false));
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all disabled:opacity-60"
+            >
+              <LogIn className="w-4 h-4" />
+              {googleSigningIn ? 'Conectando...' : 'Continuar con Google'}
+            </button>
+            <button
               onClick={() => onOpenAuth('register')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-50 border border-sky-200 text-[#0B2545] text-sm font-semibold rounded-lg hover:bg-sky-100 transition-colors"
             >
               Registrarme con correo
             </button>
@@ -270,7 +308,6 @@ export function CustomerOrdersView({
               onClick={() => onOpenAuth('login')}
               className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0B2545] text-white text-sm font-medium rounded-lg hover:bg-sky-900 transition-colors"
             >
-              <LogIn className="w-4 h-4" />
               Iniciar sesión
             </button>
           </div>

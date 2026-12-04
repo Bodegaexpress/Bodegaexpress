@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { onIdTokenChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onIdTokenChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { BellRing, LogIn, LogOut, ShoppingCart } from 'lucide-react';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
@@ -123,6 +130,9 @@ function BarrioMotoApp() {
       setUser(nextUser);
       setUserVersion((v) => v + 1);
       setAuthReady(true);
+    });
+    void getRedirectResult(auth).catch((err) => {
+      console.error('Redirect auth error:', err);
     });
     return () => unsub();
   }, []);
@@ -262,8 +272,19 @@ function BarrioMotoApp() {
   const handleSignInGoogle = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (error) {
-      console.error('Auth error:', error);
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const isStandaloneTopWindow =
+        typeof window !== 'undefined' && window.self === window.top;
+      if (
+        isStandaloneTopWindow &&
+        (code === 'auth/popup-blocked' ||
+          code === 'auth/operation-not-supported-in-this-environment')
+      ) {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      }
+      throw err;
     }
   };
 
@@ -632,6 +653,7 @@ function BarrioMotoApp() {
             justPlacedOrderCode={justPlacedOrderCode}
             operatorConfig={operatorConfig}
             onOpenAuth={handleOpenAuth}
+            onSignInGoogle={handleSignInGoogle}
             onRefreshVerification={handleRefreshVerification}
             onExploreStores={() => {
               setActiveView('storefront');
@@ -688,6 +710,7 @@ function BarrioMotoApp() {
         user={user}
         operatorConfig={operatorConfig}
         onOpenAuth={handleOpenAuth}
+        onSignInGoogle={handleSignInGoogle}
         onRefreshVerification={handleRefreshVerification}
         onUpdateQty={handleUpdateQty}
         onClearCart={() => setCart([])}

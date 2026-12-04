@@ -66,6 +66,7 @@ export function MerchantPortalView({
   const [claimingStore, setClaimingStore] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'orders' | 'stock'>('orders');
+  const [signInError, setSignInError] = useState('');
   const seenOrderIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotLoadedRef = useRef(false);
 
@@ -233,6 +234,27 @@ export function MerchantPortalView({
     }
   };
 
+  const handleMerchantGoogleSignIn = async () => {
+    setSignInError('');
+    try {
+      await onSignIn();
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      if (code === 'auth/unauthorized-domain') {
+        setSignInError(
+          `El dominio ${host || 'actual'} aún no está autorizado en tu proyecto de Firebase. Agregalo en Firebase Console → Authentication → Settings → Authorized domains (o probá desde bodegaexpress.vercel.app).`,
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setSignInError('El navegador bloqueó la ventana de Google. Permití las ventanas emergentes e intentá de nuevo.');
+      } else if (code === 'auth/popup-closed-by-user') {
+        setSignInError('Se cerró la ventana de Google antes de completar el ingreso.');
+      } else {
+        setSignInError(`No se pudo iniciar sesión con Google${code ? ` (${code})` : ''}.`);
+      }
+    }
+  };
+
   if (!user) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
@@ -244,8 +266,13 @@ export function MerchantPortalView({
           <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
             Ingresá con el correo de Google registrado para tu bodega o verdulería y recibí alertas en vivo cuando entra un pedido para la moto.
           </p>
+          {signInError && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 max-w-md mx-auto mb-4 text-left leading-relaxed">
+              {signInError}
+            </p>
+          )}
           <button
-            onClick={() => void onSignIn()}
+            onClick={() => void handleMerchantGoogleSignIn()}
             className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
           >
             <LogIn className="w-4 h-4" />

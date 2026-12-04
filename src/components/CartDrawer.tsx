@@ -40,6 +40,7 @@ interface CartDrawerProps {
   user: User | null;
   operatorConfig: OperatorConfig | null;
   onOpenAuth: (mode: AuthModalMode) => void;
+  onSignInGoogle: () => Promise<void>;
   onRefreshVerification: () => Promise<void>;
   onUpdateQty: (productId: string, delta: number) => void;
   onClearCart: () => void;
@@ -78,6 +79,7 @@ export function CartDrawer({
   user,
   operatorConfig,
   onOpenAuth,
+  onSignInGoogle,
   onRefreshVerification,
   onUpdateQty,
   onClearCart,
@@ -102,6 +104,8 @@ export function CartDrawer({
   );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [googleSigningIn, setGoogleSigningIn] = useState(false);
+  const [googleError, setGoogleError] = useState('');
 
   useEffect(() => {
     if (user?.displayName && !customerName) {
@@ -425,23 +429,59 @@ export function CartDrawer({
                     Creá tu cuenta o ingresá para enviar tu pedido
                   </p>
                   <p className="text-xs text-slate-500">
-                    Registrate con tu correo y contraseña para recibir la tarifa de envío y chatear en vivo.
+                    Ingresá en 1 clic con Google o registrate con tu correo para recibir tu tarifa de envío y chatear en vivo.
                   </p>
+                  <button
+                    type="button"
+                    disabled={googleSigningIn}
+                    onClick={() => {
+                      setGoogleError('');
+                      setGoogleSigningIn(true);
+                      void onSignInGoogle()
+                        .catch((err) => {
+                          const code = (err as { code?: string })?.code;
+                          const host = typeof window !== 'undefined' ? window.location.hostname : '';
+                          if (code === 'auth/unauthorized-domain') {
+                            setGoogleError(
+                              `El dominio ${host || 'actual'} no está autorizado en Firebase Authentication → Settings → Authorized domains.`,
+                            );
+                          } else if (code === 'auth/popup-blocked') {
+                            setGoogleError('El navegador bloqueó la ventana emergente de Google. Permití ventanas emergentes e intentá nuevamente.');
+                          } else if (code === 'auth/popup-closed-by-user') {
+                            setGoogleError('Se cerró la ventana de Google antes de completar el registro.');
+                          } else {
+                            setGoogleError(`No se pudo iniciar con Google${code ? ` (${code})` : ''}.`);
+                          }
+                        })
+                        .finally(() => setGoogleSigningIn(false));
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg transition-all disabled:opacity-60"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    {googleSigningIn ? 'Conectando con Google...' : 'Continuar con Google (1 clic)'}
+                  </button>
+
+                  {googleError && (
+                    <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5 text-left leading-relaxed">
+                      {googleError}
+                    </p>
+                  )}
+
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => onOpenAuth('register')}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg transition-all"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-sky-50 border border-sky-200 text-[#0B2545] text-xs font-semibold rounded-lg hover:bg-sky-100 transition-colors"
                     >
-                      Registrarme
+                      Registrarme con correo
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenAuth('login')}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0B2545] text-white text-xs font-semibold rounded-lg hover:bg-sky-900 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0B2545] text-white text-xs font-semibold rounded-lg hover:bg-sky-900 transition-colors"
                     >
                       <LogIn className="w-3.5 h-3.5" />
-                      Ingresar
+                      Ya tengo cuenta
                     </button>
                   </div>
                 </div>

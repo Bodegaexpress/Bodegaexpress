@@ -22,7 +22,11 @@ interface AuthModalProps {
 function mapFirebaseAuthError(code?: string): string {
   switch (code) {
     case 'auth/operation-not-allowed':
-      return 'El registro con correo y contraseña aún no está activado en Firebase Authentication. Activá el proveedor "Correo electrónico/contraseña" en Firebase Console.';
+      return 'El registro con correo y contraseña aún no está activado en Firebase Authentication. Activá el proveedor "Correo electrónico/contraseña" (no solo Google) en Firebase Console.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return `Este dominio${host ? ` (${host})` : ''} no está autorizado en Firebase Authentication. Agregalo en Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
     case 'auth/email-already-in-use':
       return 'Este correo ya tiene una cuenta. Probá iniciar sesión o recuperar tu contraseña.';
     case 'auth/invalid-email':
@@ -33,10 +37,18 @@ function mapFirebaseAuthError(code?: string): string {
     case 'auth/wrong-password':
     case 'auth/user-not-found':
       return 'Correo o contraseña incorrectos.';
+    case 'auth/popup-blocked':
+      return 'El navegador bloqueó la ventana de Google. Permití las ventanas emergentes e intentá nuevamente.';
+    case 'auth/popup-closed-by-user':
+      return 'Cerraste la ventana de Google antes de completar el ingreso.';
+    case 'auth/network-request-failed':
+      return 'Error de red al conectar con Firebase. Revisá tu conexión e intentá nuevamente.';
     case 'auth/too-many-requests':
       return 'Demasiados intentos seguidos. Esperá unos minutos e intentá nuevamente.';
     default:
-      return 'No pudimos completar el acceso. Verificá tus datos e intentá otra vez.';
+      return code
+        ? `No pudimos completar el acceso (${code}). Verificá tus datos e intentá otra vez.`
+        : 'No pudimos completar el acceso. Verificá tus datos e intentá otra vez.';
   }
 }
 
@@ -105,8 +117,16 @@ export function AuthModal({
       setSubmitting(true);
       try {
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-        await updateProfile(cred.user, { displayName: cleanName });
-        await sendEmailVerification(cred.user);
+        try {
+          await updateProfile(cred.user, { displayName: cleanName });
+        } catch {
+          // Non-fatal profile name update failure
+        }
+        try {
+          await sendEmailVerification(cred.user);
+        } catch {
+          // User can resend verification from EmailVerificationNotice
+        }
         setPassword('');
         onClose();
       } catch (err) {
@@ -138,8 +158,9 @@ export function AuthModal({
     try {
       await onSignInGoogle();
       onClose();
-    } catch {
-      setErrorMsg('No se pudo completar el acceso con Google.');
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      setErrorMsg(mapFirebaseAuthError(code));
     } finally {
       setSubmitting(false);
     }
@@ -166,9 +187,9 @@ export function AuthModal({
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               {mode === 'register'
-                ? 'Registrate con tu correo y contraseña para hacer pedidos.'
+                ? 'Registrate en 1 clic con Google o con tu correo electrónico.'
                 : mode === 'login'
-                  ? 'Ingresá con tu cuenta para seguir tus entregas y chatear.'
+                  ? 'Ingresá con Google o con tu correo para seguir tus pedidos.'
                   : 'Te enviaremos un enlace a tu correo.'}
             </p>
           </div>
@@ -221,6 +242,28 @@ export function AuthModal({
         )}
 
         <div className="p-6 space-y-4">
+          {mode !== 'reset' && (
+            <>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleGoogleClick()}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-sky-300 text-[#0B2545] text-xs font-bold rounded-lg hover:bg-sky-50 shadow-2xs transition-colors disabled:opacity-60"
+              >
+                <LogIn className="w-4 h-4 text-sky-700" />
+                Continuar con Google (1 clic)
+              </button>
+
+              <div className="relative flex items-center">
+                <div className="flex-grow border-t border-sky-100" />
+                <span className="shrink mx-3 text-[11px] text-slate-500">
+                  o usá tu correo y contraseña
+                </span>
+                <div className="flex-grow border-t border-sky-100" />
+              </div>
+            </>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === 'register' && (
               <div>
@@ -344,28 +387,6 @@ export function AuthModal({
               </button>
             )}
           </form>
-
-          {mode !== 'reset' && (
-            <>
-              <div className="relative flex items-center py-1">
-                <div className="flex-grow border-t border-sky-100" />
-                <span className="shrink mx-3 text-[11px] text-slate-500">
-                  o acceso con Google (comercios / operador)
-                </span>
-                <div className="flex-grow border-t border-sky-100" />
-              </div>
-
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleGoogleClick()}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-sky-200 text-[#0B2545] text-xs font-semibold rounded-lg hover:bg-sky-50 transition-colors disabled:opacity-60"
-              >
-                <LogIn className="w-4 h-4 text-sky-700" />
-                Continuar con Google
-              </button>
-            </>
-          )}
         </div>
       </div>
     </div>
