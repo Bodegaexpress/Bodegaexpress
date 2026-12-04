@@ -8,7 +8,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { BellRing, LogIn, LogOut, ShoppingCart } from 'lucide-react';
+import { BellRing, Bike, ClipboardList, LogIn, LogOut, Package, ShoppingCart, Store as StoreIcon } from 'lucide-react';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CustomerOrdersView } from './components/CustomerOrdersView';
@@ -114,6 +114,10 @@ function BarrioMotoApp() {
   const seenAdminOrderIdsRef = useRef<Set<string>>(new Set());
   const seenReadyOrderIdsRef = useRef<Set<string>>(new Set());
   const adminInitRef = useRef(false);
+  const historyInitializedRef = useRef(false);
+  const isPopStateRef = useRef(false);
+  const cartLengthRef = useRef(cart.length);
+  cartLengthRef.current = cart.length;
 
   const isEmailVerified = Boolean(user?.emailVerified);
 
@@ -136,6 +140,63 @@ function BarrioMotoApp() {
     });
     return () => unsub();
   }, []);
+
+  // Sync in-app navigation with browser History API so Back button navigates within the app
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.history.replaceState(
+      { bx: true, activeView, selectedStoreId, cartOpen },
+      '',
+    );
+    historyInitializedRef.current = true;
+
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as {
+        bx?: boolean;
+        activeView?: AppView;
+        selectedStoreId?: string | null;
+        cartOpen?: boolean;
+      } | null;
+
+      if (!state || !state.bx) return;
+      isPopStateRef.current = true;
+      setActiveView(state.activeView || 'storefront');
+      setSelectedStoreId(state.selectedStoreId ?? null);
+      setCartOpen(Boolean(state.cartOpen && cartLengthRef.current > 0));
+      window.setTimeout(() => {
+        isPopStateRef.current = false;
+      }, 0);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !historyInitializedRef.current) return;
+    if (isPopStateRef.current) return;
+    const curr = window.history.state as {
+      bx?: boolean;
+      activeView?: AppView;
+      selectedStoreId?: string | null;
+      cartOpen?: boolean;
+    } | null;
+
+    if (
+      curr?.bx &&
+      curr.activeView === activeView &&
+      (curr.selectedStoreId ?? null) === selectedStoreId &&
+      Boolean(curr.cartOpen) === cartOpen
+    ) {
+      return;
+    }
+
+    window.history.pushState(
+      { bx: true, activeView, selectedStoreId, cartOpen },
+      '',
+    );
+  }, [activeView, selectedStoreId, cartOpen]);
 
   // Public Storefront Subscriptions (stores & products with isActive == true)
   useEffect(() => {
@@ -381,10 +442,10 @@ function BarrioMotoApp() {
 
   return (
     <div className="min-h-screen flex flex-col bx-hero-canvas text-slate-900">
-      {/* Top Bar Contract: 3 zones separated by gap-8 */}
+      {/* Top Bar Contract: 3 zones separated by gap-8 on desktop/tablet, compact on phone */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-sky-100 shadow-[0_1px_12px_rgba(3,105,161,0.06)]">
         <div className="h-0.5 w-full bx-gradient-brand" aria-hidden="true" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-13 md:h-16 flex items-center justify-between gap-3 md:gap-8">
           {/* Zone 1: Brand icon & wordmark */}
           <button
             type="button"
@@ -392,22 +453,22 @@ function BarrioMotoApp() {
               setActiveView('storefront');
               setSelectedStoreId(null);
             }}
-            className="inline-flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight text-[#0B2545] whitespace-nowrap shrink-0 group"
+            className="inline-flex items-center gap-2 sm:gap-2.5 font-display text-base sm:text-xl font-extrabold tracking-tight text-[#0B2545] whitespace-nowrap shrink-0 group"
           >
             <img
               src="/assets/aistudio/9c316766-0a27-4160-a9ea-b88e1421ae00_1986b895.jpeg"
               alt="Icono BODEGA EXPRESS"
-              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-cyan-200 ring-1 ring-sky-100 transition-transform duration-200 group-hover:scale-105"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0 border border-cyan-200 ring-1 ring-sky-100 transition-transform duration-200 group-hover:scale-105"
             />
             <span>
               BODEGA <span className="text-sky-600">EXPRESS</span>
             </span>
           </button>
 
-          {/* Zone 2: 4 clean single-line navigation links */}
+          {/* Zone 2: 4 clean single-line navigation links (tablet & desktop) */}
           <nav
             aria-label="Navegación principal"
-            className="flex items-center gap-5 sm:gap-7 overflow-x-auto text-sm font-medium"
+            className="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-medium"
           >
             <button
               type="button"
@@ -460,13 +521,13 @@ function BarrioMotoApp() {
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg shadow-sm shadow-sky-900/15 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg shadow-sm shadow-sky-900/15 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-0"
             >
               <ShoppingCart className="w-4 h-4 text-cyan-100" />
               <span>Carrito</span>
               {cartCount > 0 && (
                 <span className="font-mono tabular-nums text-cyan-100">
-                  ({cartCount}) · {formatMoney(cartSubtotal)}
+                  ({cartCount})<span className="hidden sm:inline"> · {formatMoney(cartSubtotal)}</span>
                 </span>
               )}
             </button>
@@ -655,7 +716,12 @@ function BarrioMotoApp() {
             onOpenAuth={handleOpenAuth}
             onSignInGoogle={handleSignInGoogle}
             onRefreshVerification={handleRefreshVerification}
+            onGoBack={() => {
+              setActiveView('storefront');
+              setJustPlacedOrderCode(null);
+            }}
             onExploreStores={() => {
+              setSelectedStoreId(null);
               setActiveView('storefront');
               setJustPlacedOrderCode(null);
             }}
@@ -690,9 +756,9 @@ function BarrioMotoApp() {
         )}
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="bg-white border-t border-sky-100 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+      {/* Quiet Footer with mobile bottom nav clearance */}
+      <footer className="bg-white border-t border-sky-100 mt-10 sm:mt-16 pb-20 md:pb-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 text-center sm:text-left">
           <span className="font-medium text-[#0B2545]">
             BODEGA <span className="text-sky-600">EXPRESS</span> · Red local de bodegas, verdulerías y entregas en moto
           </span>
@@ -701,6 +767,100 @@ function BarrioMotoApp() {
           </span>
         </div>
       </footer>
+
+      {/* Dynamic Phone Thumb-Zone Bottom Navigation Bar (< md) */}
+      <nav
+        aria-label="Navegación móvil"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-sky-100 shadow-[0_-6px_24px_rgba(3,105,161,0.08)] pb-safe"
+      >
+        <div className="grid grid-cols-4 h-14 max-w-lg mx-auto">
+          <button
+            type="button"
+            onClick={() => {
+              if (activeView === 'storefront' && selectedStoreId) {
+                setSelectedStoreId(null);
+              } else {
+                setActiveView('storefront');
+              }
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
+              activeView === 'storefront' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+            }`}
+          >
+            {activeView === 'storefront' && (
+              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+            )}
+            <StoreIcon className="w-5 h-5" />
+            <span className="text-[10px] tracking-tight whitespace-nowrap">Tiendas</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('my_orders');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
+              activeView === 'my_orders' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+            }`}
+          >
+            {activeView === 'my_orders' && (
+              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+            )}
+            <span className="relative inline-flex">
+              <Package className="w-5 h-5" />
+              {activeCustomerOrders.length > 0 && (
+                <span className="ml-1 font-mono text-[10px] font-bold text-teal-700 tabular-nums">
+                  ({activeCustomerOrders.length})
+                </span>
+              )}
+            </span>
+            <span className="text-[10px] tracking-tight whitespace-nowrap">Pedidos</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('merchant');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
+              activeView === 'merchant' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+            }`}
+          >
+            {activeView === 'merchant' && (
+              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+            )}
+            <ClipboardList className="w-5 h-5" />
+            <span className="text-[10px] tracking-tight whitespace-nowrap">Comercio</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('fleet');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
+              activeView === 'fleet' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+            }`}
+          >
+            {activeView === 'fleet' && (
+              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+            )}
+            <span className="relative inline-flex">
+              <Bike className="w-5 h-5" />
+              {isAdmin && activeAdminOrdersCount > 0 && (
+                <span className="ml-1 font-mono text-[10px] font-bold text-cyan-700 tabular-nums">
+                  ({activeAdminOrdersCount})
+                </span>
+              )}
+            </span>
+            <span className="text-[10px] tracking-tight whitespace-nowrap">Flota</span>
+          </button>
+        </div>
+      </nav>
 
       <CartDrawer
         isOpen={cartOpen}

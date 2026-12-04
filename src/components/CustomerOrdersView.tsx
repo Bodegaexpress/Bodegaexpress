@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { type User } from 'firebase/auth';
 import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import {
+  ArrowLeft,
   Bike,
   Camera,
   Check,
@@ -46,6 +47,7 @@ interface CustomerOrdersViewProps {
   onOpenAuth: (mode: AuthModalMode) => void;
   onSignInGoogle: () => Promise<void>;
   onRefreshVerification: () => Promise<void>;
+  onGoBack?: () => void;
   onExploreStores: () => void;
 }
 
@@ -80,6 +82,7 @@ export function CustomerOrdersView({
   onOpenAuth,
   onSignInGoogle,
   onRefreshVerification,
+  onGoBack,
   onExploreStores,
 }: CustomerOrdersViewProps) {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -252,9 +255,19 @@ export function CustomerOrdersView({
     }
   };
 
+  const handleBack = onGoBack || onExploreStores;
+
   if (!user) {
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 animate-bx-enter">
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#0B2545] transition-colors mb-4 py-1"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Volver a las tiendas
+        </button>
         <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
           <Package className="w-10 h-10 text-sky-300 mx-auto mb-3" />
           <h1 className="font-display text-2xl font-bold text-[#0B2545] mb-2">
@@ -318,7 +331,15 @@ export function CustomerOrdersView({
 
   if (!user.emailVerified) {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16">
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#0B2545] transition-colors mb-4 py-1"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Volver a las tiendas
+        </button>
         <EmailVerificationNotice
           user={user}
           onRefreshVerification={onRefreshVerification}
@@ -328,7 +349,18 @@ export function CustomerOrdersView({
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 animate-bx-enter">
+    <div className="max-w-5xl mx-auto px-3.5 sm:px-6 py-6 sm:py-8 pb-24 md:pb-8 animate-bx-enter">
+      <div className="mb-3">
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#0B2545] transition-colors py-1.5 min-h-[40px]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Volver atrás
+        </button>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#0B2545] tracking-tight">
@@ -340,19 +372,30 @@ export function CustomerOrdersView({
         </div>
         <button
           onClick={onExploreStores}
-          className="px-4 py-2 text-sm font-semibold text-sky-800 bg-white border border-sky-200 rounded-xl hover:bg-sky-50 transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-sky-800 bg-white border border-sky-200 rounded-xl hover:bg-sky-50 transition-colors"
         >
-          Hacer otro pedido
+          <ArrowLeft className="w-4 h-4" />
+          Ver todas las tiendas
         </button>
       </div>
 
       {justPlacedOrderCode && (
-        <div className="mb-6 bg-teal-50 border border-teal-200 rounded-xl p-4 flex items-center gap-3 text-teal-950">
-          <CheckCircle2 className="w-5 h-5 text-teal-600 shrink-0" />
-          <div className="text-sm">
-            <strong className="font-semibold">Pedido {justPlacedOrderCode} enviado.</strong>{' '}
-            Usá el chat de abajo si querés dar más referencias de dónde estás ubicado mientras el administrador asigna tu tarifa de envío.
+        <div className="mb-6 bg-teal-50 border border-teal-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-teal-950">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <CheckCircle2 className="w-5 h-5 text-teal-600 shrink-0" />
+            <div className="text-sm">
+              <strong className="font-semibold">Pedido {justPlacedOrderCode} enviado.</strong>{' '}
+              Usá el chat de abajo si querés dar más referencias de dónde estás ubicado mientras el administrador asigna tu tarifa de envío.
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={handleBack}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-teal-300 text-teal-900 text-xs font-semibold rounded-lg hover:bg-teal-100/60 transition-colors shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Volver a la tienda
+          </button>
         </div>
       )}
 
@@ -438,8 +481,8 @@ export function CustomerOrdersView({
 
                 {/* Progress Stepper */}
                 {order.status !== 'cancelled' && (
-                  <div className="px-5 sm:px-6 py-4 bg-sky-50/40 border-b border-sky-100">
-                    <div className="grid grid-cols-6 gap-2">
+                  <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-sky-50/40 border-b border-sky-100">
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-2">
                       {PROGRESS_STEPS.map((step, idx) => {
                         const reached = activeStepIndex >= idx;
                         return (

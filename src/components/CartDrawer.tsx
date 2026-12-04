@@ -304,15 +304,22 @@ export function CartDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0B2545]/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-end bg-[#0B2545]/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Carrito de compras"
+      onClick={onClose}
     >
-      <div className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl border-l border-sky-100 animate-bx-enter">
-        <div className="h-1 w-full bx-gradient-brand" aria-hidden="true" />
+      <div
+        className="w-full sm:max-w-md bg-white h-[92dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col shadow-2xl border-t sm:border-t-0 sm:border-l border-sky-100 overflow-hidden animate-bx-enter"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="hidden sm:block h-1 w-full bx-gradient-brand" aria-hidden="true" />
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-sky-50/40" aria-hidden="true">
+          <span className="w-10 h-1.5 rounded-full bg-sky-200" />
+        </div>
         {/* Drawer Header */}
-        <div className="px-6 py-4 border-b border-sky-100 bg-sky-50/40 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-sky-100 bg-sky-50/40 flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-bold text-[#0B2545]">Tu carrito</h2>
             {store && (
@@ -324,14 +331,14 @@ export function CartDrawer({
           <button
             onClick={onClose}
             aria-label="Cerrar carrito"
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-sky-100 hover:text-[#0B2545] transition-colors"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-sky-100 hover:text-[#0B2545] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Drawer Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6">
           {cart.length === 0 || !store ? (
             <div className="py-16 text-center">
               <ShoppingCart className="w-10 h-10 text-sky-300 mx-auto mb-3" />
@@ -362,7 +369,7 @@ export function CartDrawer({
                           type="button"
                           onClick={() => onUpdateQty(product.id, -1)}
                           aria-label={`Restar ${product.name}`}
-                          className="w-7 h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-l-lg"
+                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-l-lg"
                         >
                           {quantity === 1 ? (
                             <Trash2 className="w-3.5 h-3.5 text-red-600" />
@@ -377,7 +384,7 @@ export function CartDrawer({
                           type="button"
                           onClick={() => onUpdateQty(product.id, 1)}
                           aria-label={`Sumar ${product.name}`}
-                          className="w-7 h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-r-lg"
+                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-r-lg"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
