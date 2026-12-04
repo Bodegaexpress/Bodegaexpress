@@ -868,6 +868,7 @@ function BarrioMotoApp() {
         cart={cart}
         store={cartStore}
         user={user}
+        customerOrders={customerOrders}
         operatorConfig={operatorConfig}
         onOpenAuth={handleOpenAuth}
         onSignInGoogle={handleSignInGoogle}

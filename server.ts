@@ -177,6 +177,38 @@ async function sendEmailNotification(params: {
   return { sent: false, reason: 'email_provider_not_configured' };
 }
 
+async function sendTelegramNotification(
+  htmlMessage: string,
+): Promise<{ sent: boolean; reason?: string }> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+  if (!botToken || !chatId) {
+    return { sent: false, reason: 'telegram_not_configured' };
+  }
+
+  const response = await fetch(
+    `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: htmlMessage,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    const errText = await response.text();
+    console.error('Telegram API error:', response.status, errText);
+    return { sent: false, reason: 'telegram_provider_error' };
+  }
+
+  return { sent: true };
+}
+
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
@@ -347,16 +379,64 @@ async function startServer() {
       </div>
     `;
 
+    const telegramItemsText = safeItems
+      .map(
+        (it) =>
+          `• <b>${it.quantity}x</b> ${escapeHtml(it.name)}${it.unit ? ` (${escapeHtml(it.unit)})` : ''} — ${escapeHtml(formatMoney(it.price * it.quantity))}`,
+      )
+      .join('\n');
+
+    const telegramHtml = [
+      eventType === 'payment_proof'
+        ? `🧾 <b>COMPROBANTE DE PAGO #${escapeHtml(orderCode)}</b>`
+        : `🛵 <b>NUEVO PEDIDO #${escapeHtml(orderCode)}</b>`,
+      `🏪 <b>Local:</b> ${escapeHtml(storeName)}`,
+      `👤 <b>Cliente:</b> ${escapeHtml(customerName)}`,
+      customerPhone ? `📱 <b>WhatsApp:</b> ${escapeHtml(customerPhone)}` : '',
+      customerSector ? `📍 <b>Sector:</b> ${escapeHtml(customerSector)}` : '',
+      customerAddress ? `🏠 <b>Dirección:</b> ${escapeHtml(customerAddress)}` : '',
+      customerCoords
+        ? `🗺️ <a href="https://maps.google.com/?q=${encodeURIComponent(customerCoords)}">Abrir GPS en mapa</a>`
+        : '',
+      paymentMethod ? `💳 <b>Pago:</b> ${escapeHtml(paymentMethod)}` : '',
+      paymentReference ? `🔖 <b>Referencia:</b> <code>${escapeHtml(paymentReference)}</code>` : '',
+      hasReceiptCapture ? `📸 <b>Capture adjunto:</b> Sí (ver en Flota Moto)` : '',
+      customerNotes ? `📝 <b>Notas:</b> ${escapeHtml(customerNotes)}` : '',
+      telegramItemsText ? `\n<b>Productos:</b>\n${telegramItemsText}` : '',
+      `\n<b>Subtotal:</b> ${escapeHtml(formatMoney(itemsSubtotal))}`,
+      deliveryFee > 0
+        ? `<b>Envío:</b> ${escapeHtml(formatMoney(deliveryFee))}`
+        : `<b>Envío:</b> Pendiente por cotizar ($1 - $3)`,
+      `<b>Total:</b> ${escapeHtml(formatMoney(totalAmount))}`,
+      appUrl ? `\n<a href="${escapeHtml(appUrl)}">Abrir Flota Moto</a>` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
     try {
-      const result = await sendEmailNotification({
-        to: recipientEmail,
-        subject,
-        text: textLines,
-        html,
+      const [emailResult, telegramResult] = await Promise.allSettled([
+        sendEmailNotification({
+          to: recipientEmail,
+          subject,
+          text: textLines,
+          html,
+        }),
+        sendTelegramNotification(telegramHtml),
+      ]);
+
+      res.status(200).json({
+        ok: true,
+        email:
+          emailResult.status === 'fulfilled'
+            ? emailResult.value
+            : { sent: false, reason: 'send_failed' },
+        telegram:
+          telegramResult.status === 'fulfilled'
+            ? telegramResult.value
+            : { sent: false, reason: 'send_failed' },
       });
-      res.status(200).json({ ok: true, ...result });
     } catch (err) {
-      console.error('Failed to send order email notification:', err);
+      console.error('Failed to send order notifications:', err);
       res.status(200).json({ ok: true, sent: false, reason: 'send_failed' });
     }
   });

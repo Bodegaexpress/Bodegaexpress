@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { type User } from 'firebase/auth';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   Bike,
   CheckCircle2,
+  Edit3,
   ExternalLink,
   LocateFixed,
   LogIn,
@@ -11,9 +12,11 @@ import {
   MessageCircle,
   MessageSquare,
   Minus,
+  Phone,
   Plus,
   ShoppingCart,
   Trash2,
+  User as UserIcon,
   Wallet,
   X,
 } from 'lucide-react';
@@ -26,6 +29,7 @@ import {
   sanitizeText,
   type CartItem,
   type OperatorConfig,
+  type Order,
   type PaymentMethod,
   type Store,
 } from '../types';
@@ -38,6 +42,7 @@ interface CartDrawerProps {
   cart: CartItem[];
   store: Store | null;
   user: User | null;
+  customerOrders: Order[];
   operatorConfig: OperatorConfig | null;
   onOpenAuth: (mode: AuthModalMode) => void;
   onSignInGoogle: () => Promise<void>;
@@ -48,6 +53,7 @@ interface CartDrawerProps {
 }
 
 const CHECKOUT_DRAFT_KEY = 'bx_checkout_draft_v1';
+const SAVED_PROFILE_PREFIX = 'bx_customer_profile_v1_';
 
 interface CheckoutDraft {
   customerName?: string;
@@ -57,6 +63,15 @@ interface CheckoutDraft {
   customerCoords?: string;
   initialChatMessage?: string;
   customerNotes?: string;
+  paymentMethod?: PaymentMethod;
+}
+
+interface SavedCustomerProfile {
+  customerName: string;
+  customerPhone: string;
+  customerSector: string;
+  customerAddress: string;
+  customerCoords: string;
   paymentMethod?: PaymentMethod;
 }
 
@@ -71,12 +86,49 @@ function readCheckoutDraft(): CheckoutDraft {
   }
 }
 
+function readSavedProfile(uid?: string | null): SavedCustomerProfile | null {
+  if (!uid) return null;
+  try {
+    const raw = localStorage.getItem(`${SAVED_PROFILE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedCustomerProfile>;
+    if (
+      parsed &&
+      typeof parsed.customerName === 'string' &&
+      typeof parsed.customerPhone === 'string' &&
+      typeof parsed.customerSector === 'string' &&
+      typeof parsed.customerAddress === 'string'
+    ) {
+      return {
+        customerName: parsed.customerName,
+        customerPhone: parsed.customerPhone,
+        customerSector: parsed.customerSector,
+        customerAddress: parsed.customerAddress,
+        customerCoords: typeof parsed.customerCoords === 'string' ? parsed.customerCoords : '',
+        paymentMethod: parsed.paymentMethod,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedProfile(uid: string, profile: SavedCustomerProfile): void {
+  try {
+    localStorage.setItem(`${SAVED_PROFILE_PREFIX}${uid}`, JSON.stringify(profile));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function CartDrawer({
   isOpen,
   onClose,
   cart,
   store,
   user,
+  customerOrders,
   operatorConfig,
   onOpenAuth,
   onSignInGoogle,
@@ -102,16 +154,100 @@ export function CartDrawer({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     initialDraft.paymentMethod || 'pago_movil',
   );
+  const [editingSavedDetails, setEditingSavedDetails] = useState(false);
+  const [showOptionalNotes, setShowOptionalNotes] = useState(false);
+  const [profileVersion, setProfileVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
   const [googleError, setGoogleError] = useState('');
 
-  useEffect(() => {
-    if (user?.displayName && !customerName) {
-      setCustomerName(user.displayName);
+  const hydratedUidRef = useRef<string | null>(null);
+  const userEditedFieldsRef = useRef(false);
+
+  const latestOrderWithDetails = useMemo(
+    () =>
+      customerOrders.find(
+        (o) =>
+          o.customerName &&
+          o.customerPhone &&
+          o.customerSector &&
+          o.customerAddress,
+      ) || null,
+    [customerOrders],
+  );
+
+  const savedProfile = useMemo<SavedCustomerProfile | null>(() => {
+    if (!user || !user.emailVerified) return null;
+    const localSaved = readSavedProfile(user.uid);
+    if (
+      localSaved &&
+      localSaved.customerName.trim().length >= BLUEPRINT_LIMITS.NAME_MIN &&
+      localSaved.customerPhone.trim().length >= BLUEPRINT_LIMITS.PHONE_MIN &&
+      localSaved.customerSector.trim().length >= BLUEPRINT_LIMITS.SECTOR_MIN &&
+      localSaved.customerAddress.trim().length >= BLUEPRINT_LIMITS.ADDRESS_MIN
+    ) {
+      return localSaved;
     }
-  }, [user, customerName]);
+    if (latestOrderWithDetails) {
+      return {
+        customerName: latestOrderWithDetails.customerName,
+        customerPhone: latestOrderWithDetails.customerPhone,
+        customerSector: latestOrderWithDetails.customerSector || '',
+        customerAddress: latestOrderWithDetails.customerAddress,
+        customerCoords: latestOrderWithDetails.customerCoords || '',
+        paymentMethod: latestOrderWithDetails.paymentMethod,
+      };
+    }
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, latestOrderWithDetails, profileVersion]);
+
+  const hasSavedProfile = Boolean(savedProfile);
+
+  const latestQuotedFeeForSector = useMemo(() => {
+    const cleanSec = (customerSector || savedProfile?.customerSector || '').trim().toLowerCase();
+    if (!cleanSec) return null;
+    const matched = customerOrders.find(
+      (o) =>
+        o.deliveryFee > 0 &&
+        o.status !== 'cancelled' &&
+        (o.customerSector || '').trim().toLowerCase() === cleanSec,
+    );
+    return matched ? matched.deliveryFee : null;
+  }, [customerOrders, customerSector, savedProfile]);
+
+  // Hydrate checkout details when a returning verified user opens CartDrawer or orders load
+  useEffect(() => {
+    if (!user || !user.emailVerified) {
+      hydratedUidRef.current = null;
+      userEditedFieldsRef.current = false;
+      setEditingSavedDetails(false);
+      return;
+    }
+
+    if (savedProfile && (!userEditedFieldsRef.current || hydratedUidRef.current !== user.uid)) {
+      setCustomerName(savedProfile.customerName);
+      setCustomerPhone(savedProfile.customerPhone);
+      setCustomerSector(savedProfile.customerSector);
+      setCustomerAddress(savedProfile.customerAddress);
+      setCustomerCoords(savedProfile.customerCoords || '');
+      if (savedProfile.paymentMethod) {
+        setPaymentMethod(savedProfile.paymentMethod);
+      }
+      writeSavedProfile(user.uid, savedProfile);
+      hydratedUidRef.current = user.uid;
+      setEditingSavedDetails(false);
+      return;
+    }
+
+    if (hydratedUidRef.current !== user.uid) {
+      hydratedUidRef.current = user.uid;
+      if (user.displayName && !customerName) {
+        setCustomerName(user.displayName);
+      }
+    }
+  }, [user, savedProfile, customerName]);
 
   useEffect(() => {
     try {
@@ -284,6 +420,18 @@ export function CartDrawer({
         // Non-blocking notification
       }
 
+      writeSavedProfile(user.uid, {
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        customerSector: cleanSector,
+        customerAddress: cleanAddress,
+        customerCoords: cleanCoords,
+        paymentMethod,
+      });
+      setProfileVersion((v) => v + 1);
+      userEditedFieldsRef.current = false;
+      setEditingSavedDetails(false);
+      setShowOptionalNotes(false);
       setInitialChatMessage('');
       setCustomerNotes('');
       onClearCart();
@@ -500,122 +648,218 @@ export function CartDrawer({
                 />
               ) : (
                 <form id="checkout-form" onSubmit={handleSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Tu nombre
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Ej. Laura Gómez"
-                      maxLength={BLUEPRINT_LIMITS.NAME_MAX}
-                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Teléfono / WhatsApp (para avisarte cuando llega la moto)
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="Ej. +54 9 11 5555 1234"
-                      maxLength={BLUEPRINT_LIMITS.PHONE_MAX}
-                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Sector o zona (para asignar envío de $1, $2 o $3)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={customerSector}
-                      onChange={(e) => setCustomerSector(e.target.value)}
-                      placeholder="Ej. Sector Centro / Urb. Las Acacias / Zona Norte"
-                      maxLength={BLUEPRINT_LIMITS.SECTOR_MAX}
-                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Dirección exacta y piso/casa
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={customerAddress}
-                      onChange={(e) => setCustomerAddress(e.target.value)}
-                      placeholder="Ej. Calle Lavalle 340, Casa 4"
-                      maxLength={BLUEPRINT_LIMITS.ADDRESS_MAX}
-                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
-                    />
-                  </div>
-
-                  {/* Share GPS Location */}
-                  <div className="bg-sky-50/70 border border-sky-200 rounded-lg p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#0B2545] flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-sky-600" />
-                        Ubicación GPS (opcional)
-                      </span>
-                      {customerCoords && (
+                  {/* Returning Buyer Saved Summary vs First-Time/Edit Form */}
+                  {hasSavedProfile && !editingSavedDetails ? (
+                    <div className="bg-sky-50/80 border border-cyan-200 rounded-xl p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#0B2545] inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
+                          Datos de entrega guardados
+                        </span>
                         <button
                           type="button"
                           onClick={() => {
-                            setCustomerCoords('');
-                            setGpsStatus('');
+                            userEditedFieldsRef.current = true;
+                            setEditingSavedDetails(true);
                           }}
-                          className="text-[11px] text-slate-500 hover:text-[#0B2545] underline"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-[#0B2545] underline underline-offset-2 py-1"
                         >
-                          Quitar GPS
+                          <Edit3 className="w-3.5 h-3.5" />
+                          Cambiar datos
                         </button>
+                      </div>
+
+                      <div className="bg-white border border-sky-100 rounded-lg p-3 space-y-1.5 text-xs text-slate-700">
+                        <p className="flex items-center gap-2 font-semibold text-[#0B2545]">
+                          <UserIcon className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                          <span className="truncate">{customerName}</span>
+                        </p>
+                        <p className="flex items-center gap-2">
+                          <Phone className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                          <span className="font-mono">{customerPhone}</span>
+                        </p>
+                        <p className="flex items-start gap-2">
+                          <MapPin className="w-3.5 h-3.5 text-cyan-600 shrink-0 mt-0.5" />
+                          <span>
+                            <strong className="text-[#0B2545]">{customerSector}</strong> — {customerAddress}
+                          </span>
+                        </p>
+                        {customerCoords && (
+                          <p className="flex items-center gap-2 text-[11px] text-teal-700 font-medium">
+                            <LocateFixed className="w-3.5 h-3.5 shrink-0" />
+                            <span>Ubicación GPS guardada ({customerCoords})</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {latestQuotedFeeForSector !== null ? (
+                        <p className="text-[11px] text-teal-800 font-medium">
+                          Tarifa habitual en tu sector: <strong className="font-mono">{formatMoney(latestQuotedFeeForSector)}</strong> (el administrador la confirma al recibir).
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          Solo elegí tu método de pago abajo y enviá tu pedido en segundos.
+                        </p>
                       )}
                     </div>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {hasSavedProfile && editingSavedDetails && (
+                        <div className="flex items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-xs">
+                          <span className="font-semibold text-[#0B2545]">Editando tus datos guardados</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cleanN = sanitizeText(customerName, BLUEPRINT_LIMITS.NAME_MAX);
+                              const cleanP = sanitizeText(customerPhone, BLUEPRINT_LIMITS.PHONE_MAX);
+                              const cleanS = sanitizeText(customerSector, BLUEPRINT_LIMITS.SECTOR_MAX);
+                              const cleanA = sanitizeText(customerAddress, BLUEPRINT_LIMITS.ADDRESS_MAX);
+                              if (
+                                cleanN.length < BLUEPRINT_LIMITS.NAME_MIN ||
+                                cleanP.length < BLUEPRINT_LIMITS.PHONE_MIN ||
+                                cleanS.length < BLUEPRINT_LIMITS.SECTOR_MIN ||
+                                cleanA.length < BLUEPRINT_LIMITS.ADDRESS_MIN
+                              ) {
+                                setFormError('Completá nombre, teléfono, sector y dirección antes de guardar.');
+                                return;
+                              }
+                              setFormError('');
+                              writeSavedProfile(user.uid, {
+                                customerName: cleanN,
+                                customerPhone: cleanP,
+                                customerSector: cleanS,
+                                customerAddress: cleanA,
+                                customerCoords: sanitizeText(customerCoords, BLUEPRINT_LIMITS.COORDS_MAX),
+                                paymentMethod,
+                              });
+                              setProfileVersion((v) => v + 1);
+                              userEditedFieldsRef.current = false;
+                              setEditingSavedDetails(false);
+                            }}
+                            className="font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2"
+                          >
+                            Guardar y ocultar
+                          </button>
+                        </div>
+                      )}
 
-                    <button
-                      type="button"
-                      onClick={handleShareGps}
-                      disabled={locatingGps}
-                      className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-100/70 transition-colors disabled:opacity-60"
-                    >
-                      <LocateFixed className="w-3.5 h-3.5 text-cyan-600" />
-                      {locatingGps
-                        ? 'Obteniendo ubicación...'
-                        : customerCoords
-                          ? `Ubicación guardada (${customerCoords})`
-                          : 'Compartir mi ubicación GPS actual'}
-                    </button>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Tu nombre
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={customerName}
+                          onChange={(e) => {
+                            userEditedFieldsRef.current = true;
+                            setCustomerName(e.target.value);
+                          }}
+                          placeholder="Ej. Laura Gómez"
+                          maxLength={BLUEPRINT_LIMITS.NAME_MAX}
+                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                        />
+                      </div>
 
-                    {gpsStatus && (
-                      <p className="text-[11px] text-teal-800">{gpsStatus}</p>
-                    )}
-                  </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Teléfono / WhatsApp (para avisarte cuando llega la moto)
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={customerPhone}
+                          onChange={(e) => {
+                            userEditedFieldsRef.current = true;
+                            setCustomerPhone(e.target.value);
+                          }}
+                          placeholder="Ej. +54 9 11 5555 1234"
+                          maxLength={BLUEPRINT_LIMITS.PHONE_MAX}
+                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                        />
+                      </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      <span className="inline-flex items-center gap-1">
-                        <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
-                        Describí dónde estás ubicado para el chat (opcional)
-                      </span>
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={initialChatMessage}
-                      onChange={(e) => setInitialChatMessage(e.target.value)}
-                      placeholder="Ej. Portón marrón frente a la escuela, a dos cuadras de la avenida..."
-                      maxLength={BLUEPRINT_LIMITS.MESSAGE_MAX}
-                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
-                    />
-                  </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Sector o zona (para asignar envío de $1, $2 o $3)
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={customerSector}
+                          onChange={(e) => {
+                            userEditedFieldsRef.current = true;
+                            setCustomerSector(e.target.value);
+                          }}
+                          placeholder="Ej. Sector Centro / Urb. Las Acacias / Zona Norte"
+                          maxLength={BLUEPRINT_LIMITS.SECTOR_MAX}
+                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Dirección exacta y piso/casa
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={customerAddress}
+                          onChange={(e) => {
+                            userEditedFieldsRef.current = true;
+                            setCustomerAddress(e.target.value);
+                          }}
+                          placeholder="Ej. Calle Lavalle 340, Casa 4"
+                          maxLength={BLUEPRINT_LIMITS.ADDRESS_MAX}
+                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                        />
+                      </div>
+
+                      {/* Share GPS Location */}
+                      <div className="bg-sky-50/70 border border-sky-200 rounded-lg p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#0B2545] flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-sky-600" />
+                            Ubicación GPS (opcional)
+                          </span>
+                          {customerCoords && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                userEditedFieldsRef.current = true;
+                                setCustomerCoords('');
+                                setGpsStatus('');
+                              }}
+                              className="text-[11px] text-slate-500 hover:text-[#0B2545] underline"
+                            >
+                              Quitar GPS
+                            </button>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            userEditedFieldsRef.current = true;
+                            handleShareGps();
+                          }}
+                          disabled={locatingGps}
+                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-100/70 transition-colors disabled:opacity-60"
+                        >
+                          <LocateFixed className="w-3.5 h-3.5 text-cyan-600" />
+                          {locatingGps
+                            ? 'Obteniendo ubicación...'
+                            : customerCoords
+                              ? `Ubicación guardada (${customerCoords})`
+                              : 'Compartir mi ubicación GPS actual'}
+                        </button>
+
+                        {gpsStatus && (
+                          <p className="text-[11px] text-teal-800">{gpsStatus}</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -638,7 +882,7 @@ export function CartDrawer({
                           key={method}
                           type="button"
                           onClick={() => setPaymentMethod(method)}
-                          className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-all ${
+                          className={`px-3 py-2.5 sm:py-2 text-xs font-semibold rounded-lg border transition-all min-h-[40px] sm:min-h-0 ${
                             paymentMethod === method
                               ? 'bx-gradient-brand text-white border-transparent shadow-xs'
                               : 'bg-white text-slate-700 border-sky-200 hover:bg-sky-50'
@@ -693,19 +937,49 @@ export function CartDrawer({
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Notas para la tienda (opcional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={customerNotes}
-                      onChange={(e) => setCustomerNotes(e.target.value)}
-                      placeholder="Ej. Paltas maduras para hoy, sin cebolla..."
-                      maxLength={BLUEPRINT_LIMITS.NOTES_MAX}
-                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
-                    />
-                  </div>
+                  {/* Optional notes & chat reference (compact toggle for returning buyers) */}
+                  {hasSavedProfile && !editingSavedDetails && !showOptionalNotes && !customerNotes && !initialChatMessage ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowOptionalNotes(true)}
+                      className="text-xs font-medium text-sky-700 hover:text-[#0B2545] underline underline-offset-2"
+                    >
+                      + Agregar nota para la tienda o indicación extra (opcional)
+                    </button>
+                  ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          <span className="inline-flex items-center gap-1">
+                            <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                            Describí dónde estás ubicado para el chat (opcional)
+                          </span>
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={initialChatMessage}
+                          onChange={(e) => setInitialChatMessage(e.target.value)}
+                          placeholder="Ej. Portón marrón frente a la escuela, a dos cuadras de la avenida..."
+                          maxLength={BLUEPRINT_LIMITS.MESSAGE_MAX}
+                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Notas para la tienda (opcional)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={customerNotes}
+                          onChange={(e) => setCustomerNotes(e.target.value)}
+                          placeholder="Ej. Paltas maduras para hoy, sin cebolla..."
+                          maxLength={BLUEPRINT_LIMITS.NOTES_MAX}
+                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {formError && (
                     <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
