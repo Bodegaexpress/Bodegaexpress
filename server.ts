@@ -39,6 +39,8 @@ const DEFAULT_ADMIN_EMAIL = 'montrene2023@gmail.com';
 const PORT = Number(process.env.PORT || 3000);
 
 function loadFirebaseApiKey(): string {
+  const envKey = process.env.FIREBASE_API_KEY?.trim() || process.env.VITE_FIREBASE_API_KEY?.trim();
+  if (envKey) return envKey;
   try {
     const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
     const raw = fs.readFileSync(configPath, 'utf8');
@@ -177,11 +179,15 @@ async function sendEmailNotification(params: {
   return { sent: false, reason: 'email_provider_not_configured' };
 }
 
+function cleanEnvSecret(value: string | undefined): string {
+  return (value || '').trim().replace(/^['"]|['"]$/g, '').trim();
+}
+
 async function sendTelegramNotification(
   htmlMessage: string,
 ): Promise<{ sent: boolean; reason?: string }> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+  const botToken = cleanEnvSecret(process.env.TELEGRAM_BOT_TOKEN);
+  const chatId = cleanEnvSecret(process.env.TELEGRAM_CHAT_ID);
   if (!botToken || !chatId) {
     return { sent: false, reason: 'telegram_not_configured' };
   }

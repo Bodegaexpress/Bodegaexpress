@@ -1,7 +1,9 @@
 import fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
+import { createRequire } from 'module';
 import nodemailer from 'nodemailer';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 interface FirebaseConfigFile {
   apiKey?: string;
@@ -38,17 +40,42 @@ type VercelRequest = IncomingMessage & { body?: unknown };
 const DEFAULT_ADMIN_EMAIL = 'montrene2023@gmail.com';
 
 function loadFirebaseApiKey(): string {
-  if (process.env.FIREBASE_API_KEY?.trim()) {
-    return process.env.FIREBASE_API_KEY.trim();
+  const envKey = process.env.FIREBASE_API_KEY?.trim() || process.env.VITE_FIREBASE_API_KEY?.trim();
+  if (envKey) {
+    return envKey;
   }
+
   try {
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    const raw = fs.readFileSync(configPath, 'utf8');
-    const parsed = JSON.parse(raw) as FirebaseConfigFile;
-    return typeof parsed.apiKey === 'string' ? parsed.apiKey : '';
+    const require = createRequire(import.meta.url);
+    const parsed = require('../firebase-applet-config.json') as FirebaseConfigFile;
+    if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) {
+      return parsed.apiKey.trim();
+    }
   } catch {
-    return '';
+    // Fall back to filesystem paths
   }
+
+  const candidatePaths = [path.resolve(process.cwd(), 'firebase-applet-config.json')];
+  try {
+    const currentDir = path.dirname(fileURLToPath(import.meta.url));
+    candidatePaths.push(path.resolve(currentDir, '..', 'firebase-applet-config.json'));
+  } catch {
+    // Ignore import.meta.url errors in non-ESM runtimes
+  }
+
+  for (const configPath of candidatePaths) {
+    try {
+      const raw = fs.readFileSync(configPath, 'utf8');
+      const parsed = JSON.parse(raw) as FirebaseConfigFile;
+      if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) {
+        return parsed.apiKey.trim();
+      }
+    } catch {
+      // Try next candidate path
+    }
+  }
+
+  return '';
 }
 
 function sanitizeText(value: unknown, maxLen: number): string {
@@ -107,7 +134,11 @@ async function verifyFirebaseIdToken(
   idToken: string,
   apiKey: string,
 ): Promise<{ uid: string; email: string; emailVerified: boolean } | null> {
-  if (!apiKey || !idToken) return null;
+  if (!apiKey) {
+    console.error('[notify-order] Missing Firebase API key');
+    return null;
+  }
+  if (!idToken) return null;
 
   try {
     const response = await fetch(
@@ -118,7 +149,10 @@ async function verifyFirebaseIdToken(
         body: JSON.stringify({ idToken }),
       },
     );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.error('[notify-order] Firebase token lookup failed:', response.status);
+      return null;
+    }
     const data = (await response.json()) as {
       users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
     };
@@ -129,7 +163,8 @@ async function verifyFirebaseIdToken(
       email: user.email || '',
       emailVerified: Boolean(user.emailVerified),
     };
-  } catch {
+  } catch (err) {
+    console.error('[notify-order] Firebase token lookup error:', err);
     return null;
   }
 }
@@ -194,12 +229,20 @@ async function sendEmailNotification(params: {
   return { sent: false, reason: 'email_provider_not_configured' };
 }
 
+function cleanEnvSecret(value: string | undefined): string {
+  return (value || '').trim().replace(/^['"]|['"]$/g, '').trim();
+}
+
 async function sendTelegramNotification(
   htmlMessage: string,
 ): Promise<{ sent: boolean; reason?: string }> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+  const botToken = cleanEnvSecret(process.env.TELEGRAM_BOT_TOKEN);
+  const chatId = cleanEnvSecret(process.env.TELEGRAM_CHAT_ID);
   if (!botToken || !chatId) {
+    console.error('[notify-order] Telegram not configured:', {
+      hasBotToken: Boolean(botToken),
+      hasChatId: Boolean(chatId),
+    });
     return { sent: false, reason: 'telegram_not_configured' };
   }
 
@@ -218,6 +261,8 @@ async function sendTelegramNotification(
   );
 
   if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    console.error('[notify-order] Telegram API error:', response.status, errText);
     return { sent: false, reason: 'telegram_provider_error' };
   }
 
@@ -436,7 +481,8 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
           ? telegramResult.value
           : { sent: false, reason: 'send_failed' },
     });
-  } catch {
+  } catch (err) {
+    console.error('[notify-order] Failed to send order notifications:', err);
     sendJson(res, 200, { ok: true, sent: false, reason: 'send_failed' });
   }
 }
