@@ -8,9 +8,10 @@ import {
   type User,
 } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { BellRing, Bike, ClipboardList, LogIn, LogOut, Package, ShoppingCart, Store as StoreIcon } from 'lucide-react';
+import { BellRing, Bike, ClipboardList, LogIn, LogOut, MapPin, Package, ShoppingCart, Store as StoreIcon } from 'lucide-react';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
+import { CustomerOnboardingScreen } from './components/CustomerOnboardingScreen';
 import { CustomerOrdersView } from './components/CustomerOrdersView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FleetOperatorView } from './components/FleetOperatorView';
@@ -18,6 +19,7 @@ import { MerchantPortalView } from './components/MerchantPortalView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { StorefrontView } from './components/StorefrontView';
+import { isOnboardingCompleted } from './lib/customerProfile';
 import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
@@ -112,6 +114,8 @@ function BarrioMotoApp() {
   const [cart, setCart] = useState<CartItem[]>(() => readStoredCart());
   const [cartOpen, setCartOpen] = useState<boolean>(() => readStoredCartOpen(readStoredCart().length > 0));
   const [justPlacedOrderCode, setJustPlacedOrderCode] = useState<string | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !isOnboardingCompleted());
+  const [profileRefreshKey, setProfileRefreshKey] = useState(0);
 
   const seenAdminOrderIdsRef = useRef<Set<string>>(new Set());
   const seenReadyOrderIdsRef = useRef<Set<string>>(new Set());
@@ -442,6 +446,22 @@ function BarrioMotoApp() {
     setCart([{ product, quantity: 1 }]);
   };
 
+  if (showOnboarding) {
+    return (
+      <>
+        <CustomerOnboardingScreen
+          user={user}
+          onSignInGoogle={handleSignInGoogle}
+          onComplete={() => {
+            setProfileRefreshKey((k) => k + 1);
+            setShowOnboarding(false);
+          }}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bx-hero-canvas text-[#131642]">
       {/* Top Bar Contract: 30% Índigo de noche with 10% Verde voltio reflection */}
@@ -570,7 +590,15 @@ function BarrioMotoApp() {
             )}
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <button
+              type="button"
+              onClick={() => setShowOnboarding(true)}
+              className="inline-flex items-center gap-1 text-[#2D3282] hover:text-[#3F6212] font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Mis datos</span>
+            </button>
             <PWAInstallButton />
             {user ? (
               <button
@@ -879,6 +907,7 @@ function BarrioMotoApp() {
         onRefreshVerification={handleRefreshVerification}
         onUpdateQty={handleUpdateQty}
         onClearCart={() => setCart([])}
+        profileRefreshKey={profileRefreshKey}
         onOrderSuccess={(orderCode) => {
           setCartOpen(false);
           setJustPlacedOrderCode(orderCode);

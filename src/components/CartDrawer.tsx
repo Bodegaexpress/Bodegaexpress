@@ -20,6 +20,17 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import {
+  isCompleteSavedProfile,
+  readCheckoutDraft,
+  readGuestProfile,
+  readSavedProfile,
+  writeCheckoutDraft,
+  writeGuestProfile,
+  writeSavedProfile,
+  type CheckoutDraft,
+  type SavedCustomerProfile,
+} from '../lib/customerProfile';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
 import {
@@ -50,77 +61,10 @@ interface CartDrawerProps {
   onUpdateQty: (productId: string, delta: number) => void;
   onClearCart: () => void;
   onOrderSuccess: (orderCode: string) => void;
+  profileRefreshKey?: number;
 }
 
-const CHECKOUT_DRAFT_KEY = 'bx_checkout_draft_v1';
-const SAVED_PROFILE_PREFIX = 'bx_customer_profile_v1_';
 
-interface CheckoutDraft {
-  customerName?: string;
-  customerPhone?: string;
-  customerSector?: string;
-  customerAddress?: string;
-  customerCoords?: string;
-  initialChatMessage?: string;
-  customerNotes?: string;
-  paymentMethod?: PaymentMethod;
-}
-
-interface SavedCustomerProfile {
-  customerName: string;
-  customerPhone: string;
-  customerSector: string;
-  customerAddress: string;
-  customerCoords: string;
-  paymentMethod?: PaymentMethod;
-}
-
-function readCheckoutDraft(): CheckoutDraft {
-  try {
-    const raw = localStorage.getItem(CHECKOUT_DRAFT_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as CheckoutDraft) : {};
-  } catch {
-    return {};
-  }
-}
-
-function readSavedProfile(uid?: string | null): SavedCustomerProfile | null {
-  if (!uid) return null;
-  try {
-    const raw = localStorage.getItem(`${SAVED_PROFILE_PREFIX}${uid}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SavedCustomerProfile>;
-    if (
-      parsed &&
-      typeof parsed.customerName === 'string' &&
-      typeof parsed.customerPhone === 'string' &&
-      typeof parsed.customerSector === 'string' &&
-      typeof parsed.customerAddress === 'string'
-    ) {
-      return {
-        customerName: parsed.customerName,
-        customerPhone: parsed.customerPhone,
-        customerSector: parsed.customerSector,
-        customerAddress: parsed.customerAddress,
-        customerCoords: typeof parsed.customerCoords === 'string' ? parsed.customerCoords : '',
-        paymentMethod: parsed.paymentMethod,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSavedProfile(uid: string, profile: SavedCustomerProfile): void {
-  try {
-    localStorage.setItem(`${SAVED_PROFILE_PREFIX}${uid}`, JSON.stringify(profile));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
 
 export function CartDrawer({
   isOpen,
@@ -136,6 +80,7 @@ export function CartDrawer({
   onUpdateQty,
   onClearCart,
   onOrderSuccess,
+  profileRefreshKey = 0,
 }: CartDrawerProps) {
   const [initialDraft] = useState<CheckoutDraft>(() => readCheckoutDraft());
   const [customerName, setCustomerName] = useState(
@@ -180,14 +125,12 @@ export function CartDrawer({
   const savedProfile = useMemo<SavedCustomerProfile | null>(() => {
     if (!user || !user.emailVerified) return null;
     const localSaved = readSavedProfile(user.uid);
-    if (
-      localSaved &&
-      localSaved.customerName.trim().length >= BLUEPRINT_LIMITS.NAME_MIN &&
-      localSaved.customerPhone.trim().length >= BLUEPRINT_LIMITS.PHONE_MIN &&
-      localSaved.customerSector.trim().length >= BLUEPRINT_LIMITS.SECTOR_MIN &&
-      localSaved.customerAddress.trim().length >= BLUEPRINT_LIMITS.ADDRESS_MIN
-    ) {
+    if (isCompleteSavedProfile(localSaved)) {
       return localSaved;
+    }
+    const guestSaved = readGuestProfile();
+    if (isCompleteSavedProfile(guestSaved)) {
+      return guestSaved;
     }
     if (latestOrderWithDetails) {
       return {
@@ -201,7 +144,7 @@ export function CartDrawer({
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, latestOrderWithDetails, profileVersion]);
+  }, [user, latestOrderWithDetails, profileVersion, profileRefreshKey]);
 
   const hasSavedProfile = Boolean(savedProfile);
 
@@ -216,6 +159,20 @@ export function CartDrawer({
     );
     return matched ? matched.deliveryFee : null;
   }, [customerOrders, customerSector, savedProfile]);
+
+  // Re-sync fields when user explicitly updates profile via onboarding modal
+  useEffect(() => {
+    if (profileRefreshKey === 0) return;
+    const updated = (user ? readSavedProfile(user.uid) : null) || readGuestProfile();
+    if (!updated) return;
+    if (updated.customerName) setCustomerName(updated.customerName);
+    if (updated.customerPhone) setCustomerPhone(updated.customerPhone);
+    if (updated.customerSector) setCustomerSector(updated.customerSector);
+    if (updated.customerAddress) setCustomerAddress(updated.customerAddress);
+    if (updated.customerCoords) setCustomerCoords(updated.customerCoords);
+    userEditedFieldsRef.current = false;
+    setEditingSavedDetails(false);
+  }, [profileRefreshKey, user]);
 
   // Hydrate checkout details when a returning verified user opens CartDrawer or orders load
   useEffect(() => {
@@ -243,28 +200,30 @@ export function CartDrawer({
 
     if (hydratedUidRef.current !== user.uid) {
       hydratedUidRef.current = user.uid;
-      if (user.displayName && !customerName) {
+      const guestSaved = readGuestProfile();
+      if (guestSaved) {
+        if (guestSaved.customerName && !customerName) setCustomerName(guestSaved.customerName);
+        if (guestSaved.customerPhone && !customerPhone) setCustomerPhone(guestSaved.customerPhone);
+        if (guestSaved.customerSector && !customerSector) setCustomerSector(guestSaved.customerSector);
+        if (guestSaved.customerAddress && !customerAddress) setCustomerAddress(guestSaved.customerAddress);
+        if (guestSaved.customerCoords && !customerCoords) setCustomerCoords(guestSaved.customerCoords);
+      } else if (user.displayName && !customerName) {
         setCustomerName(user.displayName);
       }
     }
-  }, [user, savedProfile, customerName]);
+  }, [user, savedProfile, customerName, customerPhone, customerSector, customerAddress, customerCoords]);
 
   useEffect(() => {
-    try {
-      const draft: CheckoutDraft = {
-        customerName,
-        customerPhone,
-        customerSector,
-        customerAddress,
-        customerCoords,
-        initialChatMessage,
-        customerNotes,
-        paymentMethod,
-      };
-      localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
-    } catch {
-      // Ignore storage quota errors
-    }
+    writeCheckoutDraft({
+      customerName,
+      customerPhone,
+      customerSector,
+      customerAddress,
+      customerCoords,
+      initialChatMessage,
+      customerNotes,
+      paymentMethod,
+    });
   }, [
     customerName,
     customerPhone,
@@ -420,14 +379,16 @@ export function CartDrawer({
         // Non-blocking notification
       }
 
-      writeSavedProfile(user.uid, {
+      const latestProfile = {
         customerName: cleanName,
         customerPhone: cleanPhone,
         customerSector: cleanSector,
         customerAddress: cleanAddress,
         customerCoords: cleanCoords,
         paymentMethod,
-      });
+      };
+      writeSavedProfile(user.uid, latestProfile);
+      writeGuestProfile(latestProfile);
       setProfileVersion((v) => v + 1);
       userEditedFieldsRef.current = false;
       setEditingSavedDetails(false);
