@@ -98,6 +98,11 @@ export function CustomerOrdersView({
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
   const [googleError, setGoogleError] = useState('');
 
+  // Show only active/in-progress orders (hide completed or cancelled history to keep it simple)
+  const activeOrders = orders.filter(
+    (o) => o.status !== 'delivered' && o.status !== 'cancelled',
+  );
+
   const updateRefInput = (orderId: string, value: string) => {
     setRefInputs((prev) => {
       const next = { ...prev, [orderId]: value };
@@ -366,10 +371,10 @@ export function CustomerOrdersView({
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#131642] tracking-tight">
-            Mis pedidos
+            {activeOrders.length > 1 ? 'Pedidos en curso' : 'Mi pedido actual'}
           </h1>
           <p className="text-sm text-[#43426F] mt-1">
-            Chateá con el administrador para detallar dónde estás ubicado y ver tu tarifa de envío ($1, $2 o $3).
+            Aquí ves únicamente tu pedido en curso: tarifa de envío ($1–$5), referencia de pago y chat en vivo.
           </p>
         </div>
         <button
@@ -410,14 +415,14 @@ export function CustomerOrdersView({
             </div>
           ))}
         </div>
-      ) : orders.length === 0 ? (
+      ) : activeOrders.length === 0 ? (
         <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-12 text-center shadow-xs">
           <Bike className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
           <h2 className="font-display text-lg font-semibold text-[#131642] mb-1">
-            Todavía no hiciste pedidos
+            No tenés pedidos en curso
           </h2>
           <p className="text-sm text-[#43426F] mb-6">
-            Explorá las verdulerías, bodegas y locales de comida rápida para armar tu primera compra sin recargos.
+            Cuando hagas un pedido, aquí mismo verás la tarifa de envío, la referencia de pago y el chat en vivo.
           </p>
           <button
             onClick={onExploreStores}
@@ -428,7 +433,7 @@ export function CustomerOrdersView({
         </div>
       ) : (
         <div className="space-y-5">
-          {orders.map((order) => {
+          {activeOrders.map((order) => {
             const meta = ORDER_STATUS_META[order.status];
             const activeStepIndex = PROGRESS_STEPS.findIndex((s) => s.status === order.status);
             const isQuoting = order.status === 'quoting';
@@ -464,7 +469,7 @@ export function CustomerOrdersView({
                 {isQuoting && (
                   <div className="px-5 sm:px-6 py-3.5 bg-[#EDE7FF] border-b border-[#C4B5FD] flex flex-wrap items-center justify-between gap-3 text-xs text-[#131642]">
                     <span>
-                      Tu pedido fue recibido. El administrador está revisando tu sector ({order.customerSector || 'informado'}) para sumarte la comisión de envío ($1 a $3) y calcular tu total completo.
+                      Tu pedido fue recibido. El administrador está revisando tu sector ({order.customerSector || 'informado'}) para sumarte la comisión de envío ($1–$5) y calcular tu total completo.
                     </span>
                     {operatorConfig?.adminWhatsapp && (
                       <a

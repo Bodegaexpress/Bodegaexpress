@@ -70,12 +70,14 @@ export function ProductVisual({
   category,
   name,
   unit,
+  compact = false,
 }: {
   imageKey: ProductImageKey;
   customPhoto?: string;
   category: ProductCategory;
   name: string;
   unit: string;
+  compact?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -103,6 +105,17 @@ export function ProductVisual({
   }
 
   const { bg, iconColor, Icon } = CATEGORY_VISUAL[category];
+  if (compact) {
+    return (
+      <div
+        className={`w-full h-full ${bg} flex items-center justify-center select-none`}
+        aria-hidden="true"
+      >
+        <Icon className={`w-5 h-5 ${iconColor}`} />
+      </div>
+    );
+  }
+
   return (
     <div className={`w-full h-full ${bg} flex flex-col justify-between p-4 select-none border-b border-[#D6CCFF]`}>
       <div className="flex items-center justify-between">

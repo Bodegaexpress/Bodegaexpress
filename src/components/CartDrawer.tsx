@@ -54,6 +54,7 @@ import {
 } from '../lib/weightPricing';
 import { type AuthModalMode } from './AuthModal';
 import { EmailVerificationNotice } from './EmailVerificationNotice';
+import { ProductVisual } from './ProductVisual';
 import { WeightPickerModal } from './WeightPickerModal';
 
 interface CartDrawerProps {
@@ -481,24 +482,36 @@ export function CartDrawer({
                   const willRemove = byWeight ? quantity <= WEIGHT_STEP_KG + 0.001 : quantity <= 1;
 
                   return (
-                    <div key={product.id} className="py-3 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#131642] truncate">
-                          {product.name}
-                        </p>
-                        <p className="text-xs text-[#5B5988] font-mono tabular-nums">
-                          {formatMoney(product.price)} {byWeight ? '/ kg' : `· ${product.unit}`}
-                        </p>
-                        {byWeight && (
-                          <button
-                            type="button"
-                            onClick={() => setEditingWeightItem(item)}
-                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D3282] hover:text-[#3F6212] underline underline-offset-2"
-                          >
-                            <Scale className="w-3 h-3" />
-                            Cambiar peso ({formatWeightKg(quantity)})
-                          </button>
-                        )}
+                    <div key={product.id} className="py-3 flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#EDE7FF] border border-[#C9BDFF] shrink-0">
+                          <ProductVisual
+                            imageKey={product.imageKey}
+                            customPhoto={product.customPhoto}
+                            category={product.category}
+                            name={product.name}
+                            unit={product.unit}
+                            compact
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#131642] truncate">
+                            {product.name}
+                          </p>
+                          <p className="text-xs text-[#5B5988] font-mono tabular-nums">
+                            {formatMoney(product.price)} {byWeight ? '/ kg' : `· ${product.unit}`}
+                          </p>
+                          {byWeight && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingWeightItem(item)}
+                              className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D3282] hover:text-[#3F6212] underline underline-offset-2"
+                            >
+                              <Scale className="w-3 h-3" />
+                              Cambiar peso ({formatWeightKg(quantity)})
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
                         <div className="inline-flex items-center border border-[#C4B5FD] rounded-lg bg-[#EDE7FF]">

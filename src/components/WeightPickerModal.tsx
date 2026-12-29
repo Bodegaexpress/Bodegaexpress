@@ -138,6 +138,7 @@ export function WeightPickerModal({
                 category={product.category}
                 name={product.name}
                 unit={product.unit}
+                compact
               />
             </div>
             <div className="min-w-0">
