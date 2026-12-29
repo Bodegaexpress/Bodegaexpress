@@ -86,6 +86,9 @@ export interface Product {
   price: number;
   imageKey: ProductImageKey;
   customPhoto?: string;
+  galleryPhotos?: string[];
+  videoUrl?: string;
+  promoText?: string;
   inStock: boolean;
   isActive: boolean;
   ownerId: string;

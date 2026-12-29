@@ -31,7 +31,7 @@ import {
 import { compressImageFileToDataUrl } from '../lib/imageUpload';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
-import { formatOrderItemQty } from '../lib/weightPricing';
+import { calculateLinePrice, formatOrderItemQty } from '../lib/weightPricing';
 import {
   BLUEPRINT_LIMITS,
   formatMoney,
@@ -541,7 +541,7 @@ export function CustomerOrdersView({
                             )}
                           </span>
                           <span className="font-mono tabular-nums text-[#131642]">
-                            {formatMoney(item.price * item.quantity)}
+                            {formatMoney(calculateLinePrice(item.price, item.quantity))}
                           </span>
                         </div>
                       ))}

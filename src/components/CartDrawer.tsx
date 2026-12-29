@@ -801,7 +801,7 @@ export function CartDrawer({
                             userEditedFieldsRef.current = true;
                             setCustomerPhone(e.target.value);
                           }}
-                          placeholder="Ej. +54 9 11 5555 1234"
+                          placeholder="Ej. +58 412 555 1234"
                           maxLength={BLUEPRINT_LIMITS.PHONE_MAX}
                           className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                         />
@@ -837,7 +837,7 @@ export function CartDrawer({
                             userEditedFieldsRef.current = true;
                             setCustomerAddress(e.target.value);
                           }}
-                          placeholder="Ej. Calle Lavalle 340, Casa 4"
+                          placeholder="Ej. Av. Bolívar, Casa 4 / Piso 2"
                           maxLength={BLUEPRINT_LIMITS.ADDRESS_MAX}
                           className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                         />

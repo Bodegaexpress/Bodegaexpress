@@ -358,19 +358,15 @@ export function FleetOperatorView({
     }
   };
 
-  const handleNotifyMerchantWhatsApp = async (order: Order) => {
-    const contact = privateContacts[order.storeId];
-    if (!contact?.merchantPhone) return;
-    window.open(buildWhatsAppMerchantUrl(contact.merchantPhone, order), '_blank', 'noopener,noreferrer');
-    if (!order.merchantNotified) {
-      try {
-        await updateDoc(doc(db, 'orders', order.id), {
-          merchantNotified: true,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
-      }
+  const handleMarkMerchantNotified = async (order: Order) => {
+    if (order.merchantNotified) return;
+    try {
+      await updateDoc(doc(db, 'orders', order.id), {
+        merchantNotified: true,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
     }
   };
 
@@ -1152,7 +1148,7 @@ export function FleetOperatorView({
                               {Number.isInteger(item.quantity) ? ` (${item.unit})` : ''}
                             </span>
                             <span className="font-mono tabular-nums">
-                              {formatMoney(item.price * item.quantity)}
+                              {formatMoney(calculateLinePrice(item.price, item.quantity))}
                             </span>
                           </div>
                         ))}
@@ -1346,14 +1342,17 @@ export function FleetOperatorView({
                     <div className="pt-4 border-t border-[#D6CCFF] flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         {contact?.merchantPhone && (
-                          <button
-                            onClick={() => void handleNotifyMerchantWhatsApp(order)}
+                          <a
+                            href={buildWhatsAppMerchantUrl(contact.merchantPhone, order)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => void handleMarkMerchantNotified(order)}
                             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#ECFCCB] text-[#365314] border border-[#BEF264] rounded-lg hover:bg-[#D9F99D] transition-colors"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                             Enviar ticket a {contact.merchantName} (WhatsApp)
                             <ExternalLink className="w-3 h-3" />
-                          </button>
+                          </a>
                         )}
 
                         <a

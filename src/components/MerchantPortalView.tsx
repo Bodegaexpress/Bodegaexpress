@@ -26,7 +26,7 @@ import {
   requestBrowserNotificationPermission,
   triggerBrowserNotification,
 } from '../lib/notifications';
-import { formatOrderItemQty } from '../lib/weightPricing';
+import { calculateLinePrice, formatOrderItemQty } from '../lib/weightPricing';
 import {
   formatMoney,
   formatTimestamp,
@@ -510,7 +510,7 @@ export function MerchantPortalView({
                             )}
                           </span>
                           <span className="font-mono tabular-nums text-[#2E2D59]">
-                            {formatMoney(item.price * item.quantity)}
+                            {formatMoney(calculateLinePrice(item.price, item.quantity))}
                           </span>
                         </div>
                       ))}

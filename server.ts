@@ -395,7 +395,7 @@ async function startServer() {
     const itemLinesText = safeItems
       .map(
         (it) =>
-          `- ${formatQtyLabel(it.quantity, it.unit)} ${it.name}${Number.isInteger(it.quantity) && it.unit ? ` (${it.unit})` : ''}: ${formatMoney(it.price * it.quantity)}`,
+          `- ${formatQtyLabel(it.quantity, it.unit)} ${it.name}${Number.isInteger(it.quantity) && it.unit ? ` (${it.unit})` : ''}: ${formatMoney(Number((it.price * it.quantity).toFixed(2)))}`,
       )
       .join('\n');
 
@@ -436,7 +436,7 @@ async function startServer() {
             ${Number.isInteger(it.quantity) && it.unit ? `<span style="color:#64748b;">(${escapeHtml(it.unit)})</span>` : ''}
           </td>
           <td style="padding:6px 0;border-bottom:1px solid #e0f2fe;text-align:right;font-family:monospace;color:#0b2545;">
-            ${escapeHtml(formatMoney(it.price * it.quantity))}
+            ${escapeHtml(formatMoney(Number((it.price * it.quantity).toFixed(2))))}
           </td>
         </tr>`,
       )
@@ -502,7 +502,7 @@ async function startServer() {
     const telegramItemsText = safeItems
       .map(
         (it) =>
-          `• <b>${escapeHtml(formatQtyLabel(it.quantity, it.unit))}</b> ${escapeHtml(it.name)}${Number.isInteger(it.quantity) && it.unit ? ` (${escapeHtml(it.unit)})` : ''} — ${escapeHtml(formatMoney(it.price * it.quantity))}`,
+          `• <b>${escapeHtml(formatQtyLabel(it.quantity, it.unit))}</b> ${escapeHtml(it.name)}${Number.isInteger(it.quantity) && it.unit ? ` (${escapeHtml(it.unit)})` : ''} — ${escapeHtml(formatMoney(Number((it.price * it.quantity).toFixed(2))))}`,
       )
       .join('\n');
 
@@ -526,7 +526,7 @@ async function startServer() {
       `\n<b>Subtotal:</b> ${escapeHtml(formatMoney(itemsSubtotal))}`,
       deliveryFee > 0
         ? `<b>Envío:</b> ${escapeHtml(formatMoney(deliveryFee))}`
-        : `<b>Envío:</b> Pendiente por cotizar ($1 - $3)`,
+        : `<b>Envío:</b> Pendiente por cotizar ($1 - $5)`,
       `<b>Total:</b> ${escapeHtml(formatMoney(totalAmount))}`,
       appUrl ? `\n<a href="${escapeHtml(appUrl)}">Abrir Flota Moto</a>` : '',
     ]

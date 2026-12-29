@@ -5,12 +5,14 @@ import {
   Clock,
   MapPin,
   Minus,
+  Play,
   Plus,
   Scale,
   Search,
   ShoppingCart,
   Store as StoreIcon,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   ASSET_IMAGES,
@@ -23,12 +25,14 @@ import {
   type Store,
   type StoreCategory,
 } from '../types';
+import { productHasVideo } from '../lib/productMedia';
 import {
   calculateLinePrice,
   formatWeightKg,
   isSoldByWeight,
   WEIGHT_STEP_KG,
 } from '../lib/weightPricing';
+import { ProductMediaModal } from './ProductMediaModal';
 import { ProductVisual, StoreCoverImage } from './ProductVisual';
 import { WeightPickerModal } from './WeightPickerModal';
 
@@ -81,6 +85,10 @@ export function StorefrontView({
   const [pendingSwitchProduct, setPendingSwitchProduct] = useState<Product | null>(null);
   const [pendingSwitchQty, setPendingSwitchQty] = useState<number>(1);
   const [weightPickerTarget, setWeightPickerTarget] = useState<{
+    product: Product;
+    store: Store;
+  } | null>(null);
+  const [mediaViewerTarget, setMediaViewerTarget] = useState<{
     product: Product;
     store: Store;
   } | null>(null);
@@ -394,7 +402,12 @@ export function StorefrontView({
                   }`}
                 >
                   <div className="flex flex-row sm:flex-col flex-1 min-w-0">
-                    <div className="w-24 h-24 m-3 mr-0 rounded-xl sm:m-0 sm:rounded-none sm:w-full sm:h-auto sm:aspect-[4/3] bg-[#EDE7FF] overflow-hidden relative shrink-0 border border-[#D6CCFF] sm:border-0">
+                    <button
+                      type="button"
+                      onClick={() => setMediaViewerTarget({ product, store: selectedStore })}
+                      aria-label={`Ver foto ampliada de ${product.name}`}
+                      className="w-24 h-24 m-3 mr-0 rounded-xl sm:m-0 sm:rounded-none sm:w-full sm:h-auto sm:aspect-[4/3] bg-[#EDE7FF] overflow-hidden relative shrink-0 border border-[#D6CCFF] sm:border-0 text-left group/photo cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#84CC16]"
+                    >
                       <ProductVisual
                         imageKey={product.imageKey}
                         customPhoto={product.customPhoto}
@@ -402,7 +415,17 @@ export function StorefrontView({
                         name={product.name}
                         unit={product.unit}
                       />
-                    </div>
+                      <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#131642]/75 text-[#C6FF00] text-[10px] font-bold backdrop-blur-xs shadow-sm transition-transform duration-200 group-hover/photo:scale-105">
+                        {productHasVideo(product) ? (
+                          <>
+                            <Play className="w-3 h-3 fill-current" />
+                            <span className="hidden sm:inline">Video</span>
+                          </>
+                        ) : (
+                          <ZoomIn className="w-3 h-3" />
+                        )}
+                      </span>
+                    </button>
                     <div className="p-3 sm:p-4 sm:pb-2 flex-1 min-w-0 flex flex-col justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-[#5B5988] mb-0.5 sm:mb-1">
@@ -607,6 +630,14 @@ export function StorefrontView({
             if (weightPickerTarget) onSetCartQty(weightPickerTarget.product, 0);
           }}
         />
+
+        <ProductMediaModal
+          product={mediaViewerTarget?.product || null}
+          store={mediaViewerTarget?.store || null}
+          cartQty={mediaViewerTarget ? getCartQty(mediaViewerTarget.product.id) : 0}
+          onClose={() => setMediaViewerTarget(null)}
+          onAdd={(prod, st) => handleProductAdd(prod, st)}
+        />
       </div>
     );
   }
@@ -768,12 +799,9 @@ export function StorefrontView({
                   >
                     <button
                       type="button"
-                      onClick={() => {
-                        setProductCategory('all');
-                        setProductSearch(storeSearch.trim());
-                        onSelectStore(store.id);
-                      }}
-                      className="w-20 h-20 rounded-xl bg-[#EDE7FF] overflow-hidden shrink-0 border border-[#D6CCFF]"
+                      onClick={() => setMediaViewerTarget({ product, store })}
+                      aria-label={`Ver foto ampliada de ${product.name}`}
+                      className="relative w-20 h-20 rounded-xl bg-[#EDE7FF] overflow-hidden shrink-0 border border-[#D6CCFF] cursor-zoom-in group/photo"
                     >
                       <ProductVisual
                         imageKey={product.imageKey}
@@ -782,6 +810,13 @@ export function StorefrontView({
                         name={product.name}
                         unit={product.unit}
                       />
+                      <span className="absolute bottom-1 right-1 w-5 h-5 rounded-md bg-[#131642]/75 text-[#C6FF00] flex items-center justify-center shadow-xs">
+                        {productHasVideo(product) ? (
+                          <Play className="w-2.5 h-2.5 fill-current" />
+                        ) : (
+                          <ZoomIn className="w-2.5 h-2.5" />
+                        )}
+                      </span>
                     </button>
 
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
@@ -1081,6 +1116,14 @@ export function StorefrontView({
         onRemove={() => {
           if (weightPickerTarget) onSetCartQty(weightPickerTarget.product, 0);
         }}
+      />
+
+      <ProductMediaModal
+        product={mediaViewerTarget?.product || null}
+        store={mediaViewerTarget?.store || null}
+        cartQty={mediaViewerTarget ? getCartQty(mediaViewerTarget.product.id) : 0}
+        onClose={() => setMediaViewerTarget(null)}
+        onAdd={(prod, st) => handleProductAdd(prod, st)}
       />
     </div>
   );

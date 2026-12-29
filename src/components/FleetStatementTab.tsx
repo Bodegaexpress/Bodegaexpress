@@ -19,7 +19,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatBcvDate, formatBcvRate, formatBs, useBcvRate } from '../lib/bcvRate';
-import { formatOrderItemQty } from '../lib/weightPricing';
+import { calculateLinePrice, formatOrderItemQty } from '../lib/weightPricing';
 import {
   formatMoney,
   ORDER_STATUS_META,
@@ -857,7 +857,9 @@ export function FleetStatementTab({
                         {order.paymentReceiptPhoto && (
                           <button
                             type="button"
-                            onClick={() => onOpenReceipt(order.paymentReceiptPhoto!)}
+                            onClick={() => {
+                              if (order.paymentReceiptPhoto) onOpenReceipt(order.paymentReceiptPhoto);
+                            }}
                             className="inline-flex items-center gap-1 font-semibold text-[#2D3282] hover:underline"
                           >
                             Ver capture
@@ -925,7 +927,7 @@ export function FleetStatementTab({
                             {Number.isInteger(item.quantity) ? ` (${item.unit})` : ''}
                           </span>
                           <span className="font-mono tabular-nums text-[#131642]">
-                            {formatMoney(item.price * item.quantity)}
+                            {formatMoney(calculateLinePrice(item.price, item.quantity))}
                           </span>
                         </div>
                       ))}
