@@ -217,7 +217,7 @@ export const ORDER_STATUS_META: Record<
   quoting: {
     label: 'Esperando tarifa de envío ($1 - $3)',
     shortLabel: 'Por cotizar',
-    toneClass: 'text-indigo-800 bg-indigo-50 border-indigo-200',
+    toneClass: 'text-[#2D3282] bg-[#EDE7FF] border-[#C4B5FD]',
   },
   new: {
     label: 'Tarifa confirmada · Nuevo pedido',
@@ -227,22 +227,22 @@ export const ORDER_STATUS_META: Record<
   preparing: {
     label: 'Comercio preparando',
     shortLabel: 'Preparando',
-    toneClass: 'text-sky-800 bg-sky-50 border-sky-200',
+    toneClass: 'text-[#1E225B] bg-[#DDD5FF] border-[#A78BFA]',
   },
   ready: {
     label: 'Listo para retirar en tienda',
     shortLabel: 'Listo para moto',
-    toneClass: 'text-teal-800 bg-teal-50 border-teal-200',
+    toneClass: 'text-[#365314] bg-[#ECFCCB] border-[#A3E635]',
   },
   on_the_way: {
     label: 'En camino en moto',
     shortLabel: 'En camino',
-    toneClass: 'text-blue-800 bg-blue-50 border-blue-200',
+    toneClass: 'text-[#131642] bg-[#C9BDFF] border-[#8B7CE8]',
   },
   delivered: {
     label: 'Entregado al cliente',
     shortLabel: 'Entregado',
-    toneClass: 'text-slate-700 bg-slate-100 border-slate-200',
+    toneClass: 'text-[#2E2D59] bg-[#E2DAFF] border-[#C9BDFF]',
   },
   cancelled: {
     label: 'Cancelado',

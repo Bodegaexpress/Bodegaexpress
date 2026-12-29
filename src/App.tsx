@@ -443,10 +443,10 @@ function BarrioMotoApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bx-hero-canvas text-slate-900">
-      {/* Top Bar Contract: 3 zones separated by gap-8 on desktop/tablet, compact on phone */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-sky-100 shadow-[0_1px_12px_rgba(3,105,161,0.06)]">
-        <div className="h-0.5 w-full bx-gradient-brand" aria-hidden="true" />
+    <div className="min-h-screen flex flex-col bx-hero-canvas text-[#131642]">
+      {/* Top Bar Contract: 30% Índigo de noche with 10% Verde voltio reflection */}
+      <header className="sticky top-0 z-40 bg-[#131642]/95 backdrop-blur-md border-b border-[#2D3282] shadow-[0_6px_24px_rgba(19,22,66,0.28)]">
+        <div className="h-[3px] w-full bx-volt-strip" aria-hidden="true" />
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-13 md:h-16 flex items-center justify-between gap-3 md:gap-8">
           {/* Zone 1: Brand icon & wordmark */}
           <button
@@ -455,15 +455,15 @@ function BarrioMotoApp() {
               setActiveView('storefront');
               setSelectedStoreId(null);
             }}
-            className="inline-flex items-center gap-2 sm:gap-2.5 font-display text-base sm:text-xl font-extrabold tracking-tight text-[#0B2545] whitespace-nowrap shrink-0 group"
+            className="inline-flex items-center gap-2 sm:gap-2.5 font-display text-base sm:text-xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 group"
           >
             <img
               src="/assets/aistudio/9c316766-0a27-4160-a9ea-b88e1421ae00_1986b895.jpeg"
               alt="Icono BODEGA EXPRESS"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0 border border-cyan-200 ring-1 ring-sky-100 transition-transform duration-200 group-hover:scale-105"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0 border border-[#C6FF00]/60 ring-1 ring-[#C6FF00]/25 transition-transform duration-200 group-hover:scale-105"
             />
             <span>
-              BODEGA <span className="text-sky-600">EXPRESS</span>
+              BODEGA <span className="text-[#C6FF00]">EXPRESS</span>
             </span>
           </button>
 
@@ -477,8 +477,8 @@ function BarrioMotoApp() {
               onClick={() => setActiveView('storefront')}
               className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
                 activeView === 'storefront'
-                  ? 'text-[#0B2545] font-semibold border-cyan-500'
-                  : 'text-slate-600 border-transparent hover:text-sky-700'
+                  ? 'text-white font-semibold border-[#C6FF00]'
+                  : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
               }`}
             >
               Tiendas
@@ -488,8 +488,8 @@ function BarrioMotoApp() {
               onClick={() => setActiveView('my_orders')}
               className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
                 activeView === 'my_orders'
-                  ? 'text-[#0B2545] font-semibold border-cyan-500'
-                  : 'text-slate-600 border-transparent hover:text-sky-700'
+                  ? 'text-white font-semibold border-[#C6FF00]'
+                  : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
               }`}
             >
               Mis Pedidos{activeCustomerOrders.length > 0 ? ` (${activeCustomerOrders.length})` : ''}
@@ -499,8 +499,8 @@ function BarrioMotoApp() {
               onClick={() => setActiveView('merchant')}
               className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
                 activeView === 'merchant'
-                  ? 'text-[#0B2545] font-semibold border-cyan-500'
-                  : 'text-slate-600 border-transparent hover:text-sky-700'
+                  ? 'text-white font-semibold border-[#C6FF00]'
+                  : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
               }`}
             >
               Panel Comercio
@@ -510,25 +510,25 @@ function BarrioMotoApp() {
               onClick={() => setActiveView('fleet')}
               className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
                 activeView === 'fleet'
-                  ? 'text-[#0B2545] font-semibold border-cyan-500'
-                  : 'text-slate-600 border-transparent hover:text-sky-700'
+                  ? 'text-white font-semibold border-[#C6FF00]'
+                  : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
               }`}
             >
               Flota Moto{isAdmin && activeAdminOrdersCount > 0 ? ` (${activeAdminOrdersCount})` : ''}
             </button>
           </nav>
 
-          {/* Zone 3: 1 primary action */}
+          {/* Zone 3: 1 primary action (10% Verde voltio CTA on Índigo de noche) */}
           <div className="shrink-0">
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg shadow-sm shadow-sky-900/15 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-0"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-[#C6FF00] hover:bg-[#D7FF47] text-[#131642] text-xs font-extrabold rounded-lg shadow-sm shadow-black/25 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-0"
             >
-              <ShoppingCart className="w-4 h-4 text-cyan-100" />
+              <ShoppingCart className="w-4 h-4 text-[#131642]" />
               <span>Carrito</span>
               {cartCount > 0 && (
-                <span className="font-mono tabular-nums text-cyan-100">
+                <span className="font-mono tabular-nums text-[#131642]/90">
                   ({cartCount})<span className="hidden sm:inline"> · {formatMoney(cartSubtotal)}</span>
                 </span>
               )}
@@ -537,14 +537,14 @@ function BarrioMotoApp() {
         </div>
       </header>
 
-      {/* Workspace Account Strip (outside <header> per Top Bar Contract) */}
-      <div className="bg-white/80 backdrop-blur-sm border-b border-sky-100">
+      {/* Workspace Account Strip (Lavanda eléctrico suave) */}
+      <div className="bg-[#DDD5FF]/90 backdrop-blur-sm border-b border-[#C4B5FD]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="text-slate-600 flex items-center gap-2">
+          <div className="text-[#2E2D59] flex items-center gap-2">
             {user ? (
               <>
                 <span>
-                  Sesión iniciada como <strong className="text-[#0B2545]">{user.email}</strong>
+                  Sesión iniciada como <strong className="text-[#131642]">{user.email}</strong>
                 </span>
                 {!user.emailVerified && (
                   <>
@@ -552,7 +552,7 @@ function BarrioMotoApp() {
                     <button
                       type="button"
                       onClick={() => void handleRefreshVerification()}
-                      className="text-amber-700 hover:text-amber-900 font-medium underline underline-offset-2"
+                      className="text-amber-800 hover:text-amber-950 font-semibold underline underline-offset-2"
                     >
                       Verificar correo
                     </button>
@@ -561,12 +561,12 @@ function BarrioMotoApp() {
                 {isAdmin && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-teal-700 font-semibold">Operador Flota Moto</span>
+                    <span className="text-[#3F6212] font-bold">Operador Flota Moto</span>
                   </>
                 )}
               </>
             ) : (
-              <span>Explorando comercios del barrio · Precios reales sin recargos</span>
+              <span>Explorando comercios del barrio · <span className="text-[#3F6212] font-semibold">Precios reales sin recargos</span></span>
             )}
           </div>
 
@@ -576,7 +576,7 @@ function BarrioMotoApp() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 text-slate-600 hover:text-blue-800 font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 text-[#2E2D59] hover:text-[#131642] font-semibold transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Cerrar sesión
@@ -586,14 +586,14 @@ function BarrioMotoApp() {
                 <button
                   type="button"
                   onClick={() => handleOpenAuth('register')}
-                  className="text-sky-700 hover:text-teal-600 font-semibold transition-colors"
+                  className="text-[#2D3282] hover:text-[#131642] font-bold transition-colors"
                 >
                   Crear cuenta
                 </button>
                 <button
                   type="button"
                   onClick={() => handleOpenAuth('login')}
-                  className="inline-flex items-center gap-1.5 text-[#0B2545] hover:text-sky-700 font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 text-[#131642] hover:text-[#3F6212] font-semibold transition-colors"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   Ingresar
@@ -606,10 +606,10 @@ function BarrioMotoApp() {
 
       {/* Live Fleet Alert Banner for Operator when a new order arrives */}
       {isAdmin && liveAdminBanner && (
-        <div className="bg-gradient-to-r from-sky-900 via-blue-800 to-teal-700 text-white border-b border-cyan-500/30 animate-bx-enter">
+        <div className="bg-gradient-to-r from-[#131642] via-[#23276B] to-[#3B2FA3] text-white border-b border-[#C6FF00]/40 animate-bx-enter">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <BellRing className="w-4 h-4 text-cyan-300 shrink-0" />
+              <BellRing className="w-4 h-4 text-[#C6FF00] shrink-0" />
               <span>
                 <strong className="font-semibold">
                   Nuevo pedido #{liveAdminBanner.orderCode} ({liveAdminBanner.storeName})
@@ -622,7 +622,7 @@ function BarrioMotoApp() {
                     : 'Pedido confirmado'}
                 {liveAdminBanner.status !== 'quoting' && (
                   <>
-                    {' '}· Envío <span className="font-mono text-cyan-200">{formatMoney(liveAdminBanner.deliveryFee)}</span>
+                    {' '}· Envío <span className="font-mono text-[#C6FF00]">{formatMoney(liveAdminBanner.deliveryFee)}</span>
                   </>
                 )}
               </span>
@@ -635,14 +635,14 @@ function BarrioMotoApp() {
                   setActiveView('fleet');
                   setLiveAdminBanner(null);
                 }}
-                className="font-semibold text-cyan-200 hover:text-white underline underline-offset-2"
+                className="font-bold text-[#C6FF00] hover:text-white underline underline-offset-2"
               >
                 {liveAdminBanner.status === 'quoting' ? 'Asignar envío ahora' : 'Abrir despacho moto'}
               </button>
               <button
                 type="button"
                 onClick={() => setLiveAdminBanner(null)}
-                className="text-sky-200 hover:text-white"
+                className="text-[#D6CEFF] hover:text-white"
               >
                 Ocultar
               </button>
@@ -653,11 +653,11 @@ function BarrioMotoApp() {
 
       {/* Active Customer Order Recovery Banner */}
       {activeCustomerOrders.length > 0 && activeView !== 'my_orders' && (
-        <div className="bg-sky-50 border-b border-cyan-200 animate-bx-enter">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0B2545]">
+        <div className="bg-[#1B1F54] border-b border-[#C6FF00]/30 animate-bx-enter">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#EDE7FF]">
             <span>
               Tenés{' '}
-              <strong>
+              <strong className="text-[#C6FF00]">
                 {activeCustomerOrders.length === 1
                   ? `un pedido activo (#${activeCustomerOrders[0].orderCode})`
                   : `${activeCustomerOrders.length} pedidos activos`}
@@ -673,7 +673,7 @@ function BarrioMotoApp() {
             <button
               type="button"
               onClick={() => setActiveView('my_orders')}
-              className="px-3.5 py-1.5 bx-gradient-brand bx-gradient-brand-hover text-white font-semibold rounded-lg transition-all shrink-0"
+              className="px-3.5 py-1.5 bg-[#C6FF00] hover:bg-[#D7FF47] text-[#131642] font-bold rounded-lg transition-all shrink-0"
             >
               Ir a Mis Pedidos
             </button>
@@ -759,22 +759,23 @@ function BarrioMotoApp() {
         )}
       </main>
 
-      {/* Quiet Footer with mobile bottom nav clearance */}
-      <footer className="bg-white border-t border-sky-100 mt-10 sm:mt-16 pb-20 md:pb-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 text-center sm:text-left">
-          <span className="font-medium text-[#0B2545]">
-            BODEGA <span className="text-sky-600">EXPRESS</span> · Red local de bodegas, verdulerías y entregas en moto
+      {/* Footer in Índigo de noche with Verde voltio highlight */}
+      <footer className="bg-[#131642] border-t border-[#2D3282] mt-10 sm:mt-16 pb-20 md:pb-6">
+        <div className="h-[2px] w-full bx-volt-strip opacity-80" aria-hidden="true" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#D6CEFF] text-center sm:text-left">
+          <span className="font-semibold text-white">
+            BODEGA <span className="text-[#C6FF00]">EXPRESS</span> · Red local de bodegas, verdulerías y entregas en moto
           </span>
-          <span className="text-teal-700 font-medium">
+          <span className="text-[#C6FF00] font-semibold">
             0% comisión sobre el precio de tienda · Tarifa clara de envío
           </span>
         </div>
       </footer>
 
-      {/* Dynamic Phone Thumb-Zone Bottom Navigation Bar (< md) */}
+      {/* Dynamic Phone Thumb-Zone Bottom Navigation Bar (< md) in Índigo de noche */}
       <nav
         aria-label="Navegación móvil"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-sky-100 shadow-[0_-6px_24px_rgba(3,105,161,0.08)] pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#131642]/95 backdrop-blur-md border-t border-[#2D3282] shadow-[0_-6px_24px_rgba(19,22,66,0.3)] pb-safe"
       >
         <div className="grid grid-cols-4 h-14 max-w-lg mx-auto">
           <button
@@ -788,11 +789,11 @@ function BarrioMotoApp() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
-              activeView === 'storefront' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+              activeView === 'storefront' ? 'text-[#C6FF00] font-bold' : 'text-[#C4B5FD] font-medium'
             }`}
           >
             {activeView === 'storefront' && (
-              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+              <span className="absolute top-0 w-9 h-0.5 rounded-full bg-[#C6FF00]" aria-hidden="true" />
             )}
             <StoreIcon className="w-5 h-5" />
             <span className="text-[10px] tracking-tight whitespace-nowrap">Tiendas</span>
@@ -805,16 +806,16 @@ function BarrioMotoApp() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
-              activeView === 'my_orders' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+              activeView === 'my_orders' ? 'text-[#C6FF00] font-bold' : 'text-[#C4B5FD] font-medium'
             }`}
           >
             {activeView === 'my_orders' && (
-              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+              <span className="absolute top-0 w-9 h-0.5 rounded-full bg-[#C6FF00]" aria-hidden="true" />
             )}
             <span className="relative inline-flex">
               <Package className="w-5 h-5" />
               {activeCustomerOrders.length > 0 && (
-                <span className="ml-1 font-mono text-[10px] font-bold text-teal-700 tabular-nums">
+                <span className="ml-1 font-mono text-[10px] font-bold text-[#C6FF00] tabular-nums">
                   ({activeCustomerOrders.length})
                 </span>
               )}
@@ -829,11 +830,11 @@ function BarrioMotoApp() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
-              activeView === 'merchant' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+              activeView === 'merchant' ? 'text-[#C6FF00] font-bold' : 'text-[#C4B5FD] font-medium'
             }`}
           >
             {activeView === 'merchant' && (
-              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+              <span className="absolute top-0 w-9 h-0.5 rounded-full bg-[#C6FF00]" aria-hidden="true" />
             )}
             <ClipboardList className="w-5 h-5" />
             <span className="text-[10px] tracking-tight whitespace-nowrap">Comercio</span>
@@ -846,16 +847,16 @@ function BarrioMotoApp() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
-              activeView === 'fleet' ? 'text-sky-700 font-bold' : 'text-slate-500 font-medium'
+              activeView === 'fleet' ? 'text-[#C6FF00] font-bold' : 'text-[#C4B5FD] font-medium'
             }`}
           >
             {activeView === 'fleet' && (
-              <span className="absolute top-0 w-8 h-0.5 rounded-full bx-gradient-brand" aria-hidden="true" />
+              <span className="absolute top-0 w-9 h-0.5 rounded-full bg-[#C6FF00]" aria-hidden="true" />
             )}
             <span className="relative inline-flex">
               <Bike className="w-5 h-5" />
               {isAdmin && activeAdminOrdersCount > 0 && (
-                <span className="ml-1 font-mono text-[10px] font-bold text-cyan-700 tabular-nums">
+                <span className="ml-1 font-mono text-[10px] font-bold text-[#C6FF00] tabular-nums">
                   ({activeAdminOrdersCount})
                 </span>
               )}

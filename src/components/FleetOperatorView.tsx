@@ -784,12 +784,12 @@ export function FleetOperatorView({
   if (!user) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
-        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
-          <Bike className="w-10 h-10 text-sky-600 mx-auto mb-3" />
-          <h1 className="font-display text-2xl font-bold text-[#0B2545] mb-2">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
+          <Bike className="w-10 h-10 text-[#3730A3] mx-auto mb-3" />
+          <h1 className="font-display text-2xl font-bold text-[#131642] mb-2">
             Consola Flota Moto y Administración
           </h1>
-          <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
+          <p className="text-sm text-[#43426F] max-w-md mx-auto mb-6">
             Iniciá sesión con la cuenta del operador de la flota ({BOOTSTRAPPED_ADMIN_EMAIL}) para cargar tus tiendas, productos y despachar entregas en moto.
           </p>
           {signInError && (
@@ -812,12 +812,12 @@ export function FleetOperatorView({
   if (!isAdmin) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
-        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
           <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto mb-3" />
-          <h1 className="font-display text-xl font-bold text-[#0B2545] mb-2">
+          <h1 className="font-display text-xl font-bold text-[#131642] mb-2">
             Acceso reservado al operador de flota
           </h1>
-          <p className="text-sm text-slate-600 max-w-md mx-auto">
+          <p className="text-sm text-[#43426F] max-w-md mx-auto">
             Ingresaste como <strong>{user.email}</strong>. Para administrar tiendas y realizar despachos en moto debés iniciar sesión con la cuenta administradora ({BOOTSTRAPPED_ADMIN_EMAIL}).
           </p>
         </div>
@@ -830,10 +830,10 @@ export function FleetOperatorView({
       {/* Operator Header & Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-[#0B2545] tracking-tight">
+          <h1 className="font-display text-2xl font-extrabold text-[#131642] tracking-tight">
             Centro de Flota Moto y Comercios
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-[#43426F] mt-1">
             Controlá tus entregas en moto, notificá a los negocios y administrá tu red de hasta 10 tiendas.
           </p>
         </div>
@@ -843,11 +843,11 @@ export function FleetOperatorView({
             onClick={onToggleSound}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
               soundEnabled
-                ? 'bg-cyan-50 text-sky-900 border-cyan-200'
-                : 'bg-white text-slate-600 border-sky-200'
+                ? 'bg-[#EDE7FF] text-[#131642] border-[#C4B5FD]'
+                : 'bg-[#F7F4FF] text-[#43426F] border-[#C4B5FD]'
             }`}
           >
-            {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-teal-600" /> : <VolumeX className="w-3.5 h-3.5" />}
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#4D7C0F]" /> : <VolumeX className="w-3.5 h-3.5" />}
             {soundEnabled ? 'Alerta sonora activa' : 'Sonido silenciado'}
           </button>
 
@@ -855,8 +855,8 @@ export function FleetOperatorView({
             onClick={() => void handleEnablePush()}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
               notifPermission === 'granted'
-                ? 'bg-[#0B2545] text-white border-[#0B2545]'
-                : 'bg-white text-[#0B2545] border-sky-200 hover:bg-sky-50'
+                ? 'bg-[#131642] text-white border-[#131642]'
+                : 'bg-[#F7F4FF] text-[#131642] border-[#C4B5FD] hover:bg-[#EDE7FF]'
             }`}
           >
             <Bell className="w-3.5 h-3.5" />
@@ -866,28 +866,28 @@ export function FleetOperatorView({
       </div>
 
       {/* 4-column Real Metrics Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-sky-100 rounded-2xl divide-y sm:divide-y-0 sm:divide-x divide-sky-100 shadow-xs mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl divide-y sm:divide-y-0 sm:divide-x divide-[#D6CCFF] shadow-xs mb-6">
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-slate-500 mb-1">Pedidos activos</p>
-          <p className="font-mono text-2xl font-bold text-[#0B2545] tabular-nums">
+          <p className="text-xs text-[#5B5988] mb-1">Pedidos activos</p>
+          <p className="font-mono text-2xl font-bold text-[#131642] tabular-nums">
             {activeOrders.length}
           </p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-slate-500 mb-1">Listos para retirar</p>
-          <p className="font-mono text-2xl font-bold text-sky-700 tabular-nums">
+          <p className="text-xs text-[#5B5988] mb-1">Listos para retirar</p>
+          <p className="font-mono text-2xl font-bold text-[#2D3282] tabular-nums">
             {readyOrdersCount}
           </p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-slate-500 mb-1">Comercios activos</p>
-          <p className="font-mono text-2xl font-bold text-[#0B2545] tabular-nums">
+          <p className="text-xs text-[#5B5988] mb-1">Comercios activos</p>
+          <p className="font-mono text-2xl font-bold text-[#131642] tabular-nums">
             {stores.length} <span className="text-sm font-normal text-slate-400">/ 10</span>
           </p>
         </div>
         <div className="p-4 sm:p-5">
-          <p className="text-xs text-slate-500 mb-1">Ganancia en envíos moto</p>
-          <p className="font-mono text-2xl font-bold text-teal-700 tabular-nums">
+          <p className="text-xs text-[#5B5988] mb-1">Ganancia en envíos moto</p>
+          <p className="font-mono text-2xl font-bold text-[#3F6212] tabular-nums">
             {formatMoney(totalDeliveryEarnings)}
           </p>
         </div>
@@ -895,13 +895,13 @@ export function FleetOperatorView({
 
       {/* Primary Workspace Sub-tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-white border border-sky-100 rounded-xl shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F7F4FF] border border-[#D6CCFF] rounded-xl shadow-2xs">
           <button
             onClick={() => setSubTab('dispatch')}
             className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
               subTab === 'dispatch'
                 ? 'bx-gradient-brand text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#0B2545] hover:bg-sky-50'
+                : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
             }`}
           >
             Despacho Moto ({activeOrders.length} activos)
@@ -911,7 +911,7 @@ export function FleetOperatorView({
             className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
               subTab === 'stores'
                 ? 'bx-gradient-brand text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#0B2545] hover:bg-sky-50'
+                : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
             }`}
           >
             Mis Tiendas y Productos ({stores.length})
@@ -921,10 +921,10 @@ export function FleetOperatorView({
             className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
               subTab === 'payments'
                 ? 'bx-gradient-brand text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#0B2545] hover:bg-sky-50'
+                : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
             }`}
           >
-            <Wallet className={`w-3.5 h-3.5 ${subTab === 'payments' ? 'text-cyan-100' : 'text-teal-600'}`} />
+            <Wallet className={`w-3.5 h-3.5 ${subTab === 'payments' ? 'text-[#C6FF00]' : 'text-[#4D7C0F]'}`} />
             WhatsApp y Cuentas de Pago
           </button>
         </div>
@@ -935,9 +935,9 @@ export function FleetOperatorView({
               <button
                 onClick={() => void handleSeedStarter()}
                 disabled={seeding}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF] disabled:opacity-50"
               >
-                <Sparkles className="w-3.5 h-3.5 text-cyan-600" />
+                <Sparkles className="w-3.5 h-3.5 text-[#4D7C0F]" />
                 {seeding ? 'Cargando...' : 'Cargar 4 comercios iniciales'}
               </button>
             )}
@@ -960,7 +960,7 @@ export function FleetOperatorView({
               !operatorConfig.transferencia &&
               !operatorConfig.zelle &&
               !operatorConfig.binance)) && (
-            <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0B2545]">
+            <div className="bg-[#EDE7FF] border border-[#C4B5FD] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#131642]">
               <span>
                 Configurá tu número de <strong>WhatsApp</strong> y tus cuentas de{' '}
                 <strong>Pago Móvil, Transferencia, Zelle o Binance</strong> para que los clientes acuerden el envío y paguen el total completo a tu cuenta.
@@ -987,7 +987,7 @@ export function FleetOperatorView({
           )}
 
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-1 p-1 bg-white border border-sky-100 rounded-xl shadow-2xs">
+            <div className="flex items-center gap-1 p-1 bg-[#F7F4FF] border border-[#D6CCFF] rounded-xl shadow-2xs">
               {(
                 [
                   { id: 'active', label: `Activos (${activeOrders.length})` },
@@ -1001,7 +1001,7 @@ export function FleetOperatorView({
                   className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                     orderFilter === t.id
                       ? 'bx-gradient-brand text-white shadow-xs'
-                      : 'text-slate-600 hover:text-[#0B2545] hover:bg-sky-50'
+                      : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
                   }`}
                 >
                   {t.label}
@@ -1011,20 +1011,20 @@ export function FleetOperatorView({
 
             <button
               onClick={() => playOrderAlertChime('new_order')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B2545] bg-white border border-sky-200 rounded-lg hover:bg-sky-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#131642] bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg hover:bg-[#EDE7FF]"
             >
-              <BellRing className="w-3.5 h-3.5 text-sky-600" />
+              <BellRing className="w-3.5 h-3.5 text-[#3730A3]" />
               Probar timbre de aviso
             </button>
           </div>
 
           {filteredOrders.length === 0 ? (
-            <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center shadow-xs">
-              <Bike className="w-10 h-10 text-sky-300 mx-auto mb-3" />
-              <h2 className="font-display text-lg font-semibold text-[#0B2545] mb-1">
+            <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-12 text-center shadow-xs">
+              <Bike className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
+              <h2 className="font-display text-lg font-semibold text-[#131642] mb-1">
                 No hay pedidos en esta vista
               </h2>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-[#5B5988]">
                 Cuando un cliente confirme una compra, aparecerá aquí con alerta sonora y datos de retiro y entrega.
               </p>
             </div>
@@ -1038,27 +1038,27 @@ export function FleetOperatorView({
                 return (
                   <div
                     key={order.id}
-                    className="bg-white border border-sky-100 rounded-2xl p-5 sm:p-6 shadow-xs"
+                    className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-5 sm:p-6 shadow-xs"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-sky-100">
+                    <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#D6CCFF]">
                       <div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-1">
-                          <span className="font-mono font-bold text-[#0B2545]">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#5B5988] mb-1">
+                          <span className="font-mono font-bold text-[#131642]">
                             #{order.orderCode}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>{formatTimestamp(order.createdAt)}</span>
                           <span aria-hidden="true">·</span>
-                          <span className={order.merchantNotified ? 'text-teal-700 font-semibold' : 'text-amber-700 font-semibold'}>
+                          <span className={order.merchantNotified ? 'text-[#3F6212] font-semibold' : 'text-amber-700 font-semibold'}>
                             {order.merchantNotified ? 'Comercio avisado' : 'Pendiente avisar al comercio'}
                           </span>
                         </div>
-                        <h3 className="font-display text-lg font-bold text-[#0B2545]">
+                        <h3 className="font-display text-lg font-bold text-[#131642]">
                           Retirar en: {order.storeName}
                         </h3>
                         {storeObj && (
-                          <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                            <MapPin className="w-3.5 h-3.5 text-sky-600" />
+                          <p className="text-xs text-[#5B5988] flex items-center gap-1 mt-0.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#3730A3]" />
                             {storeObj.neighborhood}
                           </p>
                         )}
@@ -1072,18 +1072,18 @@ export function FleetOperatorView({
                     {/* Pickup + Delivery Details */}
                     <div className="py-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
                       <div className="lg:col-span-5 space-y-2 text-sm">
-                        <p className="text-xs font-semibold text-sky-800">
+                        <p className="text-xs font-semibold text-[#1E225B]">
                           Entregar al cliente
                         </p>
-                        <p className="font-semibold text-[#0B2545]">{order.customerName}</p>
+                        <p className="font-semibold text-[#131642]">{order.customerName}</p>
                         {order.customerSector && (
-                          <p className="text-xs font-semibold text-sky-900 bg-cyan-50 border border-cyan-200 rounded-md px-2.5 py-1 inline-flex items-center gap-1.5">
-                            <Navigation className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                          <p className="text-xs font-semibold text-[#131642] bg-[#EDE7FF] border border-[#C4B5FD] rounded-md px-2.5 py-1 inline-flex items-center gap-1.5">
+                            <Navigation className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
                             Sector: {order.customerSector}
                           </p>
                         )}
-                        <p className="text-slate-700 flex items-start gap-1.5">
-                          <MapPin className="w-4 h-4 text-sky-600 mt-0.5 shrink-0" />
+                        <p className="text-[#2E2D59] flex items-start gap-1.5">
+                          <MapPin className="w-4 h-4 text-[#3730A3] mt-0.5 shrink-0" />
                           <span>{order.customerAddress}</span>
                         </p>
                         {order.customerCoords && (
@@ -1091,14 +1091,14 @@ export function FleetOperatorView({
                             href={`https://maps.google.com/?q=${encodeURIComponent(order.customerCoords)}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 hover:text-sky-900 underline underline-offset-2"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2D3282] hover:text-[#131642] underline underline-offset-2"
                           >
                             <MapPin className="w-3.5 h-3.5" />
                             Abrir ubicación GPS ({order.customerCoords})
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         )}
-                        <p className="text-slate-600 flex items-center gap-1.5 font-mono text-xs">
+                        <p className="text-[#43426F] flex items-center gap-1.5 font-mono text-xs">
                           <Phone className="w-3.5 h-3.5 text-slate-400" />
                           <span>{order.customerPhone}</span>
                         </p>
@@ -1110,13 +1110,13 @@ export function FleetOperatorView({
                       </div>
 
                       <div className="lg:col-span-4 space-y-1.5 text-sm">
-                        <p className="text-xs font-medium text-slate-500 mb-1">
+                        <p className="text-xs font-medium text-[#5B5988] mb-1">
                           Productos ({order.items.length})
                         </p>
                         {order.items.map((item, idx) => (
                           <div
                             key={`${item.productId}-${idx}`}
-                            className="flex justify-between text-xs text-slate-700"
+                            className="flex justify-between text-xs text-[#2E2D59]"
                           >
                             <span>
                               <strong className="font-mono">{item.quantity}x</strong> {item.name} ({item.unit})
@@ -1128,24 +1128,24 @@ export function FleetOperatorView({
                         ))}
                       </div>
 
-                      <div className="lg:col-span-3 bg-sky-50/60 border border-sky-200/80 rounded-xl p-4 space-y-2 text-xs">
-                        <div className="flex justify-between text-slate-600">
+                      <div className="lg:col-span-3 bg-[#EDE7FF]/60 border border-[#C4B5FD]/80 rounded-xl p-4 space-y-2 text-xs">
+                        <div className="flex justify-between text-[#43426F]">
                           <span>Para el comercio (0% com.)</span>
-                          <span className="font-mono tabular-nums text-[#0B2545]">
+                          <span className="font-mono tabular-nums text-[#131642]">
                             {formatMoney(order.itemsSubtotal)}
                           </span>
                         </div>
-                        <div className="flex justify-between text-teal-700 font-semibold">
+                        <div className="flex justify-between text-[#3F6212] font-semibold">
                           <span>Tu envío en moto</span>
                           <span className="font-mono tabular-nums">
                             {order.status === 'quoting' ? 'Por asignar' : formatMoney(order.deliveryFee)}
                           </span>
                         </div>
-                        <div className="pt-2 border-t border-sky-200 flex justify-between text-sm font-bold text-[#0B2545]">
+                        <div className="pt-2 border-t border-[#C4B5FD] flex justify-between text-sm font-bold text-[#131642]">
                           <span>Total a cobrar</span>
                           <span className="font-mono tabular-nums">{formatMoney(order.totalAmount)}</span>
                         </div>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-[#5B5988]">
                           Medio: {PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
                         </p>
                       </div>
@@ -1153,13 +1153,13 @@ export function FleetOperatorView({
 
                     {/* Customer Payment Proof (Reference + Capture) */}
                     {(order.paymentReference || order.paymentReceiptPhoto) && (
-                      <div className="mb-4 bg-teal-50/70 border border-teal-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="mb-4 bg-[#ECFCCB]/70 border border-[#BEF264] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           {order.paymentReceiptPhoto && (
                             <button
                               type="button"
                               onClick={() => setReceiptLightbox(order.paymentReceiptPhoto || null)}
-                              className="w-14 h-14 rounded-lg border border-teal-300 bg-white overflow-hidden shrink-0 hover:opacity-90"
+                              className="w-14 h-14 rounded-lg border border-[#A3E635] bg-[#F7F4FF] overflow-hidden shrink-0 hover:opacity-90"
                             >
                               <img
                                 src={order.paymentReceiptPhoto}
@@ -1169,17 +1169,17 @@ export function FleetOperatorView({
                             </button>
                           )}
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-teal-950 flex items-center gap-1.5">
-                              <Receipt className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                            <p className="text-xs font-bold text-[#1A2E05] flex items-center gap-1.5">
+                              <Receipt className="w-3.5 h-3.5 text-[#3F6212] shrink-0" />
                               Comprobante de pago recibido ({PAYMENT_METHOD_LABELS[order.paymentMethod]})
                             </p>
                             {order.paymentReference && (
-                              <p className="text-xs font-mono font-semibold text-[#0B2545] mt-0.5">
+                              <p className="text-xs font-mono font-semibold text-[#131642] mt-0.5">
                                 Ref: {order.paymentReference}
                               </p>
                             )}
                             {order.paymentReceiptPhoto && (
-                              <p className="text-[11px] text-teal-800 mt-0.5">
+                              <p className="text-[11px] text-[#365314] mt-0.5">
                                 Tocá la miniatura para ver el capture en tamaño completo.
                               </p>
                             )}
@@ -1198,11 +1198,11 @@ export function FleetOperatorView({
                                 // Ignore restricted clipboard
                               }
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-teal-300 text-[#0B2545] rounded-lg hover:bg-teal-100 shrink-0"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-[#F7F4FF] border border-[#A3E635] text-[#131642] rounded-lg hover:bg-[#D9F99D] shrink-0"
                           >
                             {copiedRefOrderId === order.id ? (
                               <>
-                                <Check className="w-3 h-3 text-teal-700" />
+                                <Check className="w-3 h-3 text-[#3F6212]" />
                                 Copiada
                               </>
                             ) : (
@@ -1218,15 +1218,15 @@ export function FleetOperatorView({
 
                     {/* Quote Assignment Box ($1, $2, $3 or custom) */}
                     {(order.status === 'quoting' || order.status === 'new') && (
-                      <div className="mb-4 bg-sky-50/70 border border-sky-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="text-xs text-[#0B2545]">
+                      <div className="mb-4 bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="text-xs text-[#131642]">
                           <p className="font-semibold flex items-center gap-1.5">
-                            <DollarSign className="w-3.5 h-3.5 text-sky-700" />
+                            <DollarSign className="w-3.5 h-3.5 text-[#2D3282]" />
                             {order.status === 'quoting'
                               ? 'Sumá tu comisión de envío según la distancia y el sector:'
                               : `Comisión asignada: ${formatMoney(order.deliveryFee)} · Total a tu cuenta: ${formatMoney(order.totalAmount)}`}
                           </p>
-                          <p className="text-sky-800 mt-0.5">
+                          <p className="text-[#1E225B] mt-0.5">
                             Productos {formatMoney(order.itemsSubtotal)} + envío ($1, $2 o $3). Con +$3 el cliente paga{' '}
                             <strong className="font-mono">{formatMoney(order.itemsSubtotal + 3)}</strong> a tu cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]}).
                           </p>
@@ -1242,7 +1242,7 @@ export function FleetOperatorView({
                               className={`px-3.5 py-2 text-xs font-mono font-bold rounded-lg border transition-all disabled:opacity-50 ${
                                 order.status !== 'quoting' && order.deliveryFee === feeOpt
                                   ? 'bx-gradient-brand text-white border-transparent shadow-xs'
-                                  : 'bg-white text-[#0B2545] border-sky-300 hover:bg-sky-700 hover:text-white hover:border-sky-700'
+                                  : 'bg-[#F7F4FF] text-[#131642] border-[#A78BFA] hover:bg-[#1B1F54] hover:text-white hover:border-[#1E225B]'
                               }`}
                             >
                               +${feeOpt} ({formatMoney(order.itemsSubtotal + feeOpt)})
@@ -1263,7 +1263,7 @@ export function FleetOperatorView({
                                 }))
                               }
                               placeholder="Otro $"
-                              className="w-20 px-2.5 py-1.5 text-xs font-mono bg-white border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                              className="w-20 px-2.5 py-1.5 text-xs font-mono bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                             />
                             <button
                               type="button"
@@ -1278,7 +1278,7 @@ export function FleetOperatorView({
                                   Number(customFeeInputs[order.id]),
                                 )
                               }
-                              className="px-2.5 py-1.5 text-xs font-semibold bg-[#0B2545] text-white rounded-lg hover:bg-sky-800 disabled:opacity-40"
+                              className="px-2.5 py-1.5 text-xs font-semibold bg-[#131642] text-white rounded-lg hover:bg-[#131642] disabled:opacity-40"
                             >
                               Fijar
                             </button>
@@ -1303,12 +1303,12 @@ export function FleetOperatorView({
                     )}
 
                     {/* Action Bar: Notify Store + Notify Customer + Advance Delivery */}
-                    <div className="pt-4 border-t border-sky-100 flex flex-wrap items-center justify-between gap-3">
+                    <div className="pt-4 border-t border-[#D6CCFF] flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         {contact?.merchantPhone && (
                           <button
                             onClick={() => void handleNotifyMerchantWhatsApp(order)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#ECFCCB] text-[#365314] border border-[#BEF264] rounded-lg hover:bg-[#D9F99D] transition-colors"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                             Enviar ticket a {contact.merchantName} (WhatsApp)
@@ -1320,9 +1320,9 @@ export function FleetOperatorView({
                           href={buildWhatsAppCustomerUrl(order)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white text-[#0B2545] border border-sky-200 rounded-lg hover:bg-sky-50 transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#F7F4FF] text-[#131642] border border-[#C4B5FD] rounded-lg hover:bg-[#EDE7FF] transition-colors"
                         >
-                          <MessageCircle className="w-3.5 h-3.5 text-sky-600" />
+                          <MessageCircle className="w-3.5 h-3.5 text-[#3730A3]" />
                           Avisar al cliente
                         </a>
                       </div>
@@ -1331,7 +1331,7 @@ export function FleetOperatorView({
                         {order.status === 'new' && (
                           <button
                             onClick={() => void handleUpdateOrderStatus(order, 'preparing')}
-                            className="px-3 py-2 text-xs font-semibold bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-50"
+                            className="px-3 py-2 text-xs font-semibold bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF]"
                           >
                             Marcar preparando
                           </button>
@@ -1339,7 +1339,7 @@ export function FleetOperatorView({
                         {(order.status === 'new' || order.status === 'preparing') && (
                           <button
                             onClick={() => void handleUpdateOrderStatus(order, 'ready')}
-                            className="px-3 py-2 text-xs font-semibold bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-50"
+                            className="px-3 py-2 text-xs font-semibold bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF]"
                           >
                             Listo para retiro
                           </button>
@@ -1347,9 +1347,9 @@ export function FleetOperatorView({
                         {(order.status === 'new' || order.status === 'preparing' || order.status === 'ready') && (
                           <button
                             onClick={() => void handleUpdateOrderStatus(order, 'on_the_way')}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#0B2545] text-white rounded-lg hover:bg-sky-900 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#131642] text-white rounded-lg hover:bg-[#131642] transition-colors"
                           >
-                            <Bike className="w-3.5 h-3.5 text-cyan-300" />
+                            <Bike className="w-3.5 h-3.5 text-[#C6FF00]" />
                             Retiré, salgo en moto
                           </button>
                         )}
@@ -1372,19 +1372,19 @@ export function FleetOperatorView({
         </div>
       ) : subTab === 'payments' ? (
         /* SUB-TAB 3: WHATSAPP & UNIFIED PAYMENT ACCOUNTS */
-        <div className="max-w-3xl bg-white border border-sky-100 rounded-2xl p-6 sm:p-8 shadow-xs">
+        <div className="max-w-3xl bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-6 sm:p-8 shadow-xs">
           <div className="mb-6">
-            <h2 className="font-display text-lg font-bold text-[#0B2545]">
+            <h2 className="font-display text-lg font-bold text-[#131642]">
               Tu WhatsApp y cuentas para recibir el pago completo
             </h2>
-            <p className="text-xs text-slate-600 mt-1">
+            <p className="text-xs text-[#43426F] mt-1">
               Cuando sumes tu comisión de envío ($1 a $3) al pedido, el cliente verá aquí el total completo para pagarlo a una misma cuenta tuya y podrá escribirte por WhatsApp.
             </p>
           </div>
 
           <form onSubmit={handleSaveOperatorConfig} className="space-y-5">
             <div>
-              <label className="block text-xs font-semibold text-[#0B2545] mb-1">
+              <label className="block text-xs font-semibold text-[#131642] mb-1">
                 Tu número de WhatsApp (para acordar envíos y recibir comprobantes)
               </label>
               <input
@@ -1393,13 +1393,13 @@ export function FleetOperatorView({
                 onChange={(e) => setCfgWhatsapp(e.target.value)}
                 placeholder="Ej. +58 412 555 1234"
                 maxLength={BLUEPRINT_LIMITS.PHONE_MAX}
-                className="w-full px-3 py-2 text-sm font-mono border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-sky-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#D6CCFF]">
               <div>
-                <label className="block text-xs font-semibold text-[#0B2545] mb-1">
+                <label className="block text-xs font-semibold text-[#131642] mb-1">
                   Pago Móvil
                 </label>
                 <textarea
@@ -1408,12 +1408,12 @@ export function FleetOperatorView({
                   onChange={(e) => setCfgPagoMovil(e.target.value)}
                   placeholder="Ej. Banco Banesco · Tel: 0412-5551234 · CI: V-12.345.678"
                   maxLength={BLUEPRINT_LIMITS.PAGO_MOVIL_MAX}
-                  className="w-full px-3 py-2 text-xs border border-sky-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0B2545] mb-1">
+                <label className="block text-xs font-semibold text-[#131642] mb-1">
                   Transferencia Bancaria (a tu cuenta)
                 </label>
                 <textarea
@@ -1422,12 +1422,12 @@ export function FleetOperatorView({
                   onChange={(e) => setCfgTransferencia(e.target.value)}
                   placeholder="Ej. Banco Mercantil · Cuenta 0105-... · Titular / CI"
                   maxLength={BLUEPRINT_LIMITS.TRANSFERENCIA_MAX}
-                  className="w-full px-3 py-2 text-xs border border-sky-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0B2545] mb-1">
+                <label className="block text-xs font-semibold text-[#131642] mb-1">
                   Zelle
                 </label>
                 <input
@@ -1436,12 +1436,12 @@ export function FleetOperatorView({
                   onChange={(e) => setCfgZelle(e.target.value)}
                   placeholder="Ej. micorreo@gmail.com · Titular"
                   maxLength={BLUEPRINT_LIMITS.ZELLE_MAX}
-                  className="w-full px-3 py-2 text-xs border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0B2545] mb-1">
+                <label className="block text-xs font-semibold text-[#131642] mb-1">
                   Binance Pay
                 </label>
                 <input
@@ -1450,7 +1450,7 @@ export function FleetOperatorView({
                   onChange={(e) => setCfgBinance(e.target.value)}
                   placeholder="Ej. Pay ID: 123456789 / correo@gmail.com"
                   maxLength={BLUEPRINT_LIMITS.BINANCE_MAX}
-                  className="w-full px-3 py-2 text-xs border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                 />
               </div>
             </div>
@@ -1461,15 +1461,15 @@ export function FleetOperatorView({
                 type="checkbox"
                 checked={cfgEfectivoEnabled}
                 onChange={(e) => setCfgEfectivoEnabled(e.target.checked)}
-                className="w-4 h-4 rounded border-sky-300 text-sky-700 focus:ring-cyan-500"
+                className="w-4 h-4 rounded border-[#A78BFA] text-[#2D3282] focus:ring-[#84CC16]"
               />
-              <label htmlFor="cfg-efectivo" className="text-xs font-medium text-slate-700">
+              <label htmlFor="cfg-efectivo" className="text-xs font-medium text-[#2E2D59]">
                 Permitir también pago en efectivo al recibir el pedido
               </label>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0B2545] mb-1">
+              <label className="block text-xs font-semibold text-[#131642] mb-1">
                 Instrucción opcional de pago para el cliente
               </label>
               <input
@@ -1478,7 +1478,7 @@ export function FleetOperatorView({
                 onChange={(e) => setCfgPaymentNotes(e.target.value)}
                 placeholder="Ej. Enviá el capture al WhatsApp o por el chat indicando tu número de pedido."
                 maxLength={BLUEPRINT_LIMITS.PAYMENT_NOTES_MAX}
-                className="w-full px-3 py-2 text-xs border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
               />
             </div>
 
@@ -1488,7 +1488,7 @@ export function FleetOperatorView({
               </p>
             )}
             {configSavedMsg && (
-              <p className="text-xs text-teal-900 bg-teal-50 border border-teal-200 rounded-lg p-3">
+              <p className="text-xs text-[#131642] bg-[#ECFCCB] border border-[#BEF264] rounded-lg p-3">
                 {configSavedMsg}
               </p>
             )}
@@ -1508,17 +1508,17 @@ export function FleetOperatorView({
         /* SUB-TAB 2: STORES & PRODUCTS CRUD */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Store List */}
-          <div className="lg:col-span-4 bg-white border border-sky-100 rounded-2xl overflow-hidden shadow-xs">
-            <div className="px-4 py-3.5 border-b border-sky-100 bg-sky-50/70 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#0B2545]">
+          <div className="lg:col-span-4 bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-4 py-3.5 border-b border-[#D6CCFF] bg-[#EDE7FF]/70 flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#131642]">
                 Comercios ({stores.length}/10)
               </span>
             </div>
 
             {stores.length === 0 ? (
               <div className="p-8 text-center">
-                <StoreIcon className="w-8 h-8 text-sky-300 mx-auto mb-2" />
-                <p className="text-sm text-slate-600 mb-4">
+                <StoreIcon className="w-8 h-8 text-[#8B7CE8] mx-auto mb-2" />
+                <p className="text-sm text-[#43426F] mb-4">
                   Todavía no cargaste ningún comercio.
                 </p>
                 <button
@@ -1529,7 +1529,7 @@ export function FleetOperatorView({
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-sky-50">
+              <div className="divide-y divide-[#E3DBFF]">
                 {stores.map((store) => {
                   const isSelected = store.id === selectedStoreId;
                   const count = products.filter((p) => p.storeId === store.id).length;
@@ -1555,21 +1555,21 @@ export function FleetOperatorView({
                         }
                       }}
                       className={`w-full text-left p-4 transition-colors flex items-start justify-between gap-3 ${
-                        isSelected ? 'bg-sky-50/90' : 'hover:bg-sky-50/40'
+                        isSelected ? 'bg-[#EDE7FF]/90' : 'hover:bg-[#EDE7FF]/40'
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="font-display text-sm font-bold text-[#0B2545] truncate">
+                        <p className="font-display text-sm font-bold text-[#131642] truncate">
                           {store.name}
                         </p>
-                        <p className="text-xs text-slate-500 mt-0.5 truncate">
+                        <p className="text-xs text-[#5B5988] mt-0.5 truncate">
                           {STORE_CATEGORY_LABELS[store.category]} · {count} productos · Envío{' '}
                           {formatMoney(store.deliveryFee)}
                         </p>
                       </div>
                       <span
                         className={`text-[11px] font-semibold shrink-0 ${
-                          store.isOpen ? 'text-teal-700' : 'text-red-700'
+                          store.isOpen ? 'text-[#3F6212]' : 'text-red-700'
                         }`}
                       >
                         {store.isOpen ? 'Abierta' : 'Cerrada'}
@@ -1585,17 +1585,17 @@ export function FleetOperatorView({
           <div className="lg:col-span-8 space-y-6">
             {selectedStore ? (
               <>
-                <div className="bg-white border border-sky-100 rounded-2xl p-6 shadow-xs">
-                  <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-sky-100">
+                <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-6 shadow-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#D6CCFF]">
                     <div>
-                      <p className="text-xs font-semibold text-sky-700 mb-1">
+                      <p className="text-xs font-semibold text-[#2D3282] mb-1">
                         {STORE_CATEGORY_LABELS[selectedStore.category]} · Envío moto{' '}
                         {formatMoney(selectedStore.deliveryFee)} · {selectedStore.etaMinutes} min
                       </p>
-                      <h2 className="font-display text-xl font-bold text-[#0B2545]">
+                      <h2 className="font-display text-xl font-bold text-[#131642]">
                         {selectedStore.name}
                       </h2>
-                      <p className="text-xs text-slate-500 mt-1">{selectedStore.neighborhood}</p>
+                      <p className="text-xs text-[#5B5988] mt-1">{selectedStore.neighborhood}</p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -1603,7 +1603,7 @@ export function FleetOperatorView({
                         onClick={() => void handleToggleStoreOpen(selectedStore)}
                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${
                           selectedStore.isOpen
-                            ? 'bg-teal-50 text-teal-800 border-teal-200'
+                            ? 'bg-[#ECFCCB] text-[#365314] border-[#BEF264]'
                             : 'bg-red-50 text-red-700 border-red-200'
                         }`}
                       >
@@ -1611,9 +1611,9 @@ export function FleetOperatorView({
                       </button>
                       <button
                         onClick={() => openEditStoreModal(selectedStore)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-50"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF]"
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-sky-600" />
+                        <Edit3 className="w-3.5 h-3.5 text-[#3730A3]" />
                         Editar local
                       </button>
                       <button
@@ -1623,7 +1623,7 @@ export function FleetOperatorView({
                             prev === selectedStore.id ? null : selectedStore.id,
                           )
                         }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-red-200 text-red-700 rounded-lg hover:bg-red-50"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F7F4FF] border border-red-200 text-red-700 rounded-lg hover:bg-red-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Eliminar
@@ -1641,7 +1641,7 @@ export function FleetOperatorView({
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteStoreId(null)}
-                          className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-lg"
+                          className="px-3 py-1.5 text-xs font-medium bg-[#F7F4FF] border border-[#C9BDFF] text-[#2E2D59] rounded-lg"
                         >
                           Cancelar
                         </button>
@@ -1661,19 +1661,19 @@ export function FleetOperatorView({
                     <div className="pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                       <div>
                         <span className="text-slate-400 block">Encargado en tienda</span>
-                        <span className="font-medium text-[#0B2545]">
+                        <span className="font-medium text-[#131642]">
                           {privateContacts[selectedStore.id].merchantName}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block">WhatsApp de avisos</span>
-                        <span className="font-mono font-medium text-[#0B2545]">
+                        <span className="font-mono font-medium text-[#131642]">
                           {privateContacts[selectedStore.id].merchantPhone}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-400 block">Google Panel Comercio</span>
-                        <span className="font-medium text-[#0B2545] truncate block">
+                        <span className="font-medium text-[#131642] truncate block">
                           {privateContacts[selectedStore.id].merchantEmail || 'Sin correo asignado'}
                         </span>
                       </div>
@@ -1682,13 +1682,13 @@ export function FleetOperatorView({
                 </div>
 
                 {/* Batch Multi-Photo Product Uploader */}
-                <div className="bg-white border border-sky-100 rounded-2xl p-6 shadow-xs">
+                <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-6 shadow-xs">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                     <div>
-                      <h3 className="font-display text-base font-bold text-[#0B2545]">
+                      <h3 className="font-display text-base font-bold text-[#131642]">
                         Subir múltiples fotos y productos de una sola vez
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-[#5B5988] mt-0.5">
                         Seleccioná varias fotos juntas de {selectedStore.name}, poneles nombre y precio a cada una y guardá todo junto.
                       </p>
                     </div>
@@ -1715,14 +1715,14 @@ export function FleetOperatorView({
                   )}
 
                   {batchDrafts.length > 0 && (
-                    <div className="space-y-3 pt-3 border-t border-sky-100">
+                    <div className="space-y-3 pt-3 border-t border-[#D6CCFF]">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {batchDrafts.map((draft, idx) => (
                           <div
                             key={draft.tempId}
-                            className="border border-sky-200 rounded-xl p-3 bg-sky-50/50 flex gap-3 items-start"
+                            className="border border-[#C4B5FD] rounded-xl p-3 bg-[#EDE7FF]/50 flex gap-3 items-start"
                           >
-                            <div className="w-16 h-16 rounded-lg overflow-hidden border border-sky-200 bg-white shrink-0">
+                            <div className="w-16 h-16 rounded-lg overflow-hidden border border-[#C4B5FD] bg-[#F7F4FF] shrink-0">
                               <img
                                 src={draft.customPhoto}
                                 alt={draft.name}
@@ -1731,7 +1731,7 @@ export function FleetOperatorView({
                             </div>
                             <div className="flex-1 min-w-0 space-y-2">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-[11px] font-semibold text-slate-500">
+                                <span className="text-[11px] font-semibold text-[#5B5988]">
                                   Foto #{idx + 1}
                                 </span>
                                 <button
@@ -1760,7 +1760,7 @@ export function FleetOperatorView({
                                 }
                                 placeholder="Nombre del producto"
                                 maxLength={BLUEPRINT_LIMITS.NAME_MAX}
-                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md"
+                                className="w-full px-2.5 py-1.5 text-xs bg-[#F7F4FF] border border-[#C9BDFF] rounded-md"
                               />
                               <div className="grid grid-cols-2 gap-2">
                                 <input
@@ -1777,7 +1777,7 @@ export function FleetOperatorView({
                                   }
                                   placeholder="1 porción"
                                   maxLength={BLUEPRINT_LIMITS.UNIT_MAX}
-                                  className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md"
+                                  className="px-2.5 py-1.5 text-xs bg-[#F7F4FF] border border-[#C9BDFF] rounded-md"
                                 />
                                 <input
                                   type="number"
@@ -1794,7 +1794,7 @@ export function FleetOperatorView({
                                     )
                                   }
                                   placeholder="Precio $"
-                                  className="px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md"
+                                  className="px-2.5 py-1.5 text-xs font-mono bg-[#F7F4FF] border border-[#C9BDFF] rounded-md"
                                 />
                               </div>
                             </div>
@@ -1806,7 +1806,7 @@ export function FleetOperatorView({
                         <button
                           type="button"
                           onClick={() => setBatchDrafts([])}
-                          className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-[#0B2545]"
+                          className="px-3 py-2 text-xs font-medium text-[#43426F] hover:text-[#131642]"
                         >
                           Limpiar lista
                         </button>
@@ -1826,15 +1826,15 @@ export function FleetOperatorView({
                 </div>
 
                 {/* Add / Edit Product Form */}
-                <div ref={productFormRef} className="bg-white border border-sky-100 rounded-2xl p-6 shadow-xs">
+                <div ref={productFormRef} className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-6 shadow-xs">
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <h3 className="font-display text-base font-bold text-[#0B2545]">
+                      <h3 className="font-display text-base font-bold text-[#131642]">
                         {editingProductId
                           ? `Editando artículo en ${selectedStore.name}`
                           : `Agregar o editar un artículo individual`}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-[#5B5988] mt-0.5">
                         Subí o cambiá la foto, definí la unidad y ajustá el precio exacto de tienda.
                       </p>
                     </div>
@@ -1842,7 +1842,7 @@ export function FleetOperatorView({
                       <button
                         type="button"
                         onClick={resetProductForm}
-                        className="text-xs font-medium text-sky-700 hover:text-[#0B2545] underline"
+                        className="text-xs font-medium text-[#2D3282] hover:text-[#131642] underline"
                       >
                         Cancelar edición
                       </button>
@@ -1852,7 +1852,7 @@ export function FleetOperatorView({
                   <form onSubmit={handleAddProduct} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                       <div className="sm:col-span-5">
-                        <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        <label className="block text-[11px] font-medium text-[#43426F] mb-1">
                           Nombre del artículo
                         </label>
                         <input
@@ -1862,17 +1862,17 @@ export function FleetOperatorView({
                           onChange={(e) => setProdName(e.target.value)}
                           placeholder="Ej. Tomate Perita / Aceite 900ml"
                           maxLength={BLUEPRINT_LIMITS.NAME_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                         />
                       </div>
                       <div className="sm:col-span-3">
-                        <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        <label className="block text-[11px] font-medium text-[#43426F] mb-1">
                           Categoría
                         </label>
                         <select
                           value={prodCategory}
                           onChange={(e) => setProdCategory(e.target.value as ProductCategory)}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg bg-[#F7F4FF] focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                         >
                           {Object.entries(PRODUCT_CATEGORY_LABELS).map(([k, label]) => (
                             <option key={k} value={k}>
@@ -1882,7 +1882,7 @@ export function FleetOperatorView({
                         </select>
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        <label className="block text-[11px] font-medium text-[#43426F] mb-1">
                           Unidad
                         </label>
                         <input
@@ -1892,11 +1892,11 @@ export function FleetOperatorView({
                           onChange={(e) => setProdUnit(e.target.value)}
                           placeholder="1 kg"
                           maxLength={BLUEPRINT_LIMITS.UNIT_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        <label className="block text-[11px] font-medium text-[#43426F] mb-1">
                           Precio ($)
                         </label>
                         <input
@@ -1907,7 +1907,7 @@ export function FleetOperatorView({
                           value={prodPrice}
                           onChange={(e) => setProdPrice(e.target.value)}
                           placeholder="2.50"
-                          className="w-full px-3 py-2 text-sm font-mono border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                          className="w-full px-3 py-2 text-sm font-mono border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                         />
                       </div>
                     </div>
@@ -1915,7 +1915,7 @@ export function FleetOperatorView({
                     {/* Photo upload & preview row */}
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center pt-1">
                       <div className="sm:col-span-6 flex items-center gap-3">
-                        <div className="w-14 h-14 rounded-lg border border-sky-200 bg-sky-50 overflow-hidden flex items-center justify-center shrink-0">
+                        <div className="w-14 h-14 rounded-lg border border-[#C4B5FD] bg-[#EDE7FF] overflow-hidden flex items-center justify-center shrink-0">
                           {prodCustomPhoto ? (
                             <img
                               src={prodCustomPhoto}
@@ -1923,12 +1923,12 @@ export function FleetOperatorView({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <ImageIcon className="w-5 h-5 text-sky-400" />
+                            <ImageIcon className="w-5 h-5 text-[#6D5ACD]" />
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-50 transition-colors">
-                            <Camera className="w-3.5 h-3.5 text-sky-600" />
+                          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF] transition-colors">
+                            <Camera className="w-3.5 h-3.5 text-[#3730A3]" />
                             <span>{prodCustomPhoto ? 'Cambiar foto' : 'Subir foto del artículo'}</span>
                             <input
                               type="file"
@@ -1955,13 +1955,13 @@ export function FleetOperatorView({
                       </div>
 
                       <div className="sm:col-span-3">
-                        <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        <label className="block text-[11px] font-medium text-[#43426F] mb-1">
                           Si no subís foto, usar:
                         </label>
                         <select
                           value={prodImageKey}
                           onChange={(e) => setProdImageKey(e.target.value as ProductImageKey)}
-                          className="w-full px-3 py-2 text-xs border border-sky-200 rounded-lg bg-white"
+                          className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg bg-[#F7F4FF]"
                         >
                           <option value="none">Tarjeta tipográfica</option>
                           <option value="cat_frutas_verduras">Foto Frutas/Verduras</option>
@@ -1991,22 +1991,22 @@ export function FleetOperatorView({
                 </div>
 
                 {/* Products Table */}
-                <div className="bg-white border border-sky-100 rounded-2xl overflow-hidden shadow-xs">
-                  <div className="px-5 py-3.5 border-b border-sky-100 bg-sky-50/70 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#0B2545]">
+                <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl overflow-hidden shadow-xs">
+                  <div className="px-5 py-3.5 border-b border-[#D6CCFF] bg-[#EDE7FF]/70 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#131642]">
                       Catálogo actual ({selectedStoreProducts.length} artículos)
                     </span>
                   </div>
 
                   {selectedStoreProducts.length === 0 ? (
-                    <div className="p-8 text-center text-sm text-slate-500">
+                    <div className="p-8 text-center text-sm text-[#5B5988]">
                       Este comercio todavía no tiene artículos cargados. Usá el formulario de arriba para subir fotos, nombres y precios.
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="border-b border-sky-100 text-xs font-semibold text-sky-900">
+                          <tr className="border-b border-[#D6CCFF] text-xs font-semibold text-[#131642]">
                             <th className="py-3 px-4">Artículo</th>
                             <th className="py-3 px-4">Rubro</th>
                             <th className="py-3 px-4">Unidad</th>
@@ -2015,12 +2015,12 @@ export function FleetOperatorView({
                             <th className="py-3 px-4 text-right">Acciones</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-sky-50 text-sm">
+                        <tbody className="divide-y divide-[#E3DBFF] text-sm">
                           {selectedStoreProducts.map((prod) => (
-                            <tr key={prod.id} className="hover:bg-sky-50/40">
+                            <tr key={prod.id} className="hover:bg-[#EDE7FF]/40">
                               <td className="py-3 px-4">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-lg border border-sky-100 bg-sky-50 overflow-hidden shrink-0 flex items-center justify-center">
+                                  <div className="w-10 h-10 rounded-lg border border-[#D6CCFF] bg-[#EDE7FF] overflow-hidden shrink-0 flex items-center justify-center">
                                     {prod.customPhoto ? (
                                       <img
                                         src={prod.customPhoto}
@@ -2028,17 +2028,17 @@ export function FleetOperatorView({
                                         className="w-full h-full object-cover"
                                       />
                                     ) : (
-                                      <ImageIcon className="w-4 h-4 text-sky-400" />
+                                      <ImageIcon className="w-4 h-4 text-[#6D5ACD]" />
                                     )}
                                   </div>
-                                  <span className="font-medium text-[#0B2545]">{prod.name}</span>
+                                  <span className="font-medium text-[#131642]">{prod.name}</span>
                                 </div>
                               </td>
-                              <td className="py-3 px-4 text-xs text-slate-500">
+                              <td className="py-3 px-4 text-xs text-[#5B5988]">
                                 {PRODUCT_CATEGORY_LABELS[prod.category]}
                               </td>
-                              <td className="py-3 px-4 text-xs text-slate-600">{prod.unit}</td>
-                              <td className="py-3 px-4 text-right font-mono tabular-nums text-[#0B2545]">
+                              <td className="py-3 px-4 text-xs text-[#43426F]">{prod.unit}</td>
+                              <td className="py-3 px-4 text-right font-mono tabular-nums text-[#131642]">
                                 {formatMoney(prod.price)}
                               </td>
                               <td className="py-3 px-4 text-right">
@@ -2046,7 +2046,7 @@ export function FleetOperatorView({
                                   onClick={() => void handleToggleProductStock(prod)}
                                   className={`px-2.5 py-1 rounded text-xs font-semibold border ${
                                     prod.inStock
-                                      ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                      ? 'bg-[#ECFCCB] text-[#365314] border-[#BEF264]'
                                       : 'bg-red-50 text-red-700 border-red-200'
                                   }`}
                                 >
@@ -2058,7 +2058,7 @@ export function FleetOperatorView({
                                   <button
                                     onClick={() => startEditProduct(prod)}
                                     aria-label={`Editar ${prod.name}`}
-                                    className="p-1.5 text-sky-700 hover:text-[#0B2545] transition-colors"
+                                    className="p-1.5 text-[#2D3282] hover:text-[#131642] transition-colors"
                                   >
                                     <Edit3 className="w-4 h-4" />
                                   </button>
@@ -2080,7 +2080,7 @@ export function FleetOperatorView({
                 </div>
               </>
             ) : (
-              <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center text-sm text-slate-500 shadow-xs">
+              <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-12 text-center text-sm text-[#5B5988] shadow-xs">
                 Seleccioná un comercio de la lista o agregá uno nuevo para administrar sus productos.
               </div>
             )}
@@ -2091,22 +2091,22 @@ export function FleetOperatorView({
       {/* Create / Edit Store Modal */}
       {showStoreModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B2545]/55 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#131642]/55 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-sky-100 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl animate-bx-enter">
-            <h2 className="font-display text-xl font-bold text-[#0B2545] mb-1">
+          <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl animate-bx-enter">
+            <h2 className="font-display text-xl font-bold text-[#131642] mb-1">
               {editingStoreId ? 'Editar comercio' : 'Agregar nuevo comercio'}
             </h2>
-            <p className="text-xs text-slate-500 mb-6">
+            <p className="text-xs text-[#5B5988] mb-6">
               Cargá los datos públicos del local, la tarifa de envío en moto y el contacto para notificar pedidos.
             </p>
 
             <form onSubmit={handleSaveStore} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                     Nombre del local
                   </label>
                   <input
@@ -2116,17 +2116,17 @@ export function FleetOperatorView({
                     onChange={(e) => setStoreName(e.target.value)}
                     placeholder="Ej. Verdulería Don Mateo"
                     maxLength={BLUEPRINT_LIMITS.NAME_MAX}
-                    className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                    className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                     Rubro
                   </label>
                   <select
                     value={storeCategory}
                     onChange={(e) => setStoreCategory(e.target.value as StoreCategory)}
-                    className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg bg-white"
+                    className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg bg-[#F7F4FF]"
                   >
                     {Object.entries(STORE_CATEGORY_LABELS).map(([k, label]) => (
                       <option key={k} value={k}>
@@ -2138,7 +2138,7 @@ export function FleetOperatorView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                   Dirección y zona del local
                 </label>
                 <input
@@ -2148,12 +2148,12 @@ export function FleetOperatorView({
                   onChange={(e) => setStoreNeighborhood(e.target.value)}
                   placeholder="Ej. Av. San Martín 420 · Centro"
                   maxLength={BLUEPRINT_LIMITS.NEIGHBORHOOD_MAX}
-                  className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                  className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                   Descripción corta para el cliente
                 </label>
                 <input
@@ -2162,13 +2162,13 @@ export function FleetOperatorView({
                   onChange={(e) => setStoreDescription(e.target.value)}
                   placeholder="Frutas y verduras frescas del día al mismo precio del local."
                   maxLength={BLUEPRINT_LIMITS.DESCRIPTION_MAX}
-                  className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                  className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                     Envío en moto ($)
                   </label>
                   <input
@@ -2178,11 +2178,11 @@ export function FleetOperatorView({
                     required
                     value={storeDeliveryFee}
                     onChange={(e) => setStoreDeliveryFee(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-sky-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm font-mono border border-[#C4B5FD] rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                     Demora estimada (min)
                   </label>
                   <input
@@ -2192,17 +2192,17 @@ export function FleetOperatorView({
                     required
                     value={storeEta}
                     onChange={(e) => setStoreEta(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-sky-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm font-mono border border-[#C4B5FD] rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                     Portada predeterminada
                   </label>
                   <select
                     value={storeImageKey}
                     onChange={(e) => setStoreImageKey(e.target.value as StoreImageKey)}
-                    className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg bg-white"
+                    className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg bg-[#F7F4FF]"
                   >
                     <option value="store_verduleria">Verdulería</option>
                     <option value="store_bodega">Bodega / Almacén</option>
@@ -2214,7 +2214,7 @@ export function FleetOperatorView({
               </div>
 
               <div className="flex items-center gap-3 pt-1">
-                <div className="w-16 h-12 rounded-lg border border-sky-200 bg-sky-50 overflow-hidden flex items-center justify-center shrink-0">
+                <div className="w-16 h-12 rounded-lg border border-[#C4B5FD] bg-[#EDE7FF] overflow-hidden flex items-center justify-center shrink-0">
                   {storeCustomPhoto ? (
                     <img
                       src={storeCustomPhoto}
@@ -2222,12 +2222,12 @@ export function FleetOperatorView({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <ImageIcon className="w-5 h-5 text-sky-400" />
+                    <ImageIcon className="w-5 h-5 text-[#6D5ACD]" />
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-50">
-                    <Camera className="w-3.5 h-3.5 text-sky-600" />
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF]">
+                    <Camera className="w-3.5 h-3.5 text-[#3730A3]" />
                     <span>{storeCustomPhoto ? 'Cambiar foto del local' : 'Subir foto real del local'}</span>
                     <input
                       type="file"
@@ -2252,13 +2252,13 @@ export function FleetOperatorView({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-sky-100">
-                <p className="text-xs font-semibold text-[#0B2545] mb-3">
+              <div className="pt-3 border-t border-[#D6CCFF]">
+                <p className="text-xs font-semibold text-[#131642] mb-3">
                   Contacto privado del comercio (para notificaciones de pedidos)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                       Nombre del encargado
                     </label>
                     <input
@@ -2268,11 +2268,11 @@ export function FleetOperatorView({
                       onChange={(e) => setMerchantName(e.target.value)}
                       placeholder="Ej. Don Mateo"
                       maxLength={BLUEPRINT_LIMITS.NAME_MAX}
-                      className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg"
+                      className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                       WhatsApp del comercio
                     </label>
                     <input
@@ -2282,12 +2282,12 @@ export function FleetOperatorView({
                       onChange={(e) => setMerchantPhone(e.target.value)}
                       placeholder="+5491155551234"
                       maxLength={BLUEPRINT_LIMITS.PHONE_MAX}
-                      className="w-full px-3 py-2 text-sm font-mono border border-sky-200 rounded-lg"
+                      className="w-full px-3 py-2 text-sm font-mono border border-[#C4B5FD] rounded-lg"
                     />
                   </div>
                 </div>
                 <div className="mt-3">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                     Email Google del encargado (opcional, para abrir Panel Comercio en su teléfono)
                   </label>
                   <input
@@ -2296,7 +2296,7 @@ export function FleetOperatorView({
                     onChange={(e) => setMerchantEmail(e.target.value)}
                     placeholder="comercio@gmail.com"
                     maxLength={BLUEPRINT_LIMITS.EMAIL_MAX}
-                    className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg"
                   />
                 </div>
               </div>
@@ -2311,7 +2311,7 @@ export function FleetOperatorView({
                 <button
                   type="button"
                   onClick={() => setShowStoreModal(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-sky-200 rounded-lg hover:bg-sky-50"
+                  className="px-4 py-2 text-sm font-medium text-[#2E2D59] bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg hover:bg-[#EDE7FF]"
                 >
                   Cancelar
                 </button>
@@ -2330,20 +2330,20 @@ export function FleetOperatorView({
 
       {receiptLightbox && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B2545]/75 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#131642]/75 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           onClick={() => setReceiptLightbox(null)}
         >
           <div
-            className="relative max-w-lg w-full bg-white rounded-2xl p-3 shadow-2xl border border-sky-100"
+            className="relative max-w-lg w-full bg-[#F7F4FF] rounded-2xl p-3 shadow-2xl border border-[#D6CCFF]"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setReceiptLightbox(null)}
               aria-label="Cerrar comprobante"
-              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#0B2545] text-white flex items-center justify-center hover:bg-sky-800"
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#131642] text-white flex items-center justify-center hover:bg-[#131642]"
             >
               <X className="w-4 h-4" />
             </button>

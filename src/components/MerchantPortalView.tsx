@@ -258,12 +258,12 @@ export function MerchantPortalView({
   if (!user) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
-        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
-          <StoreIcon className="w-10 h-10 text-sky-300 mx-auto mb-3" />
-          <h1 className="font-display text-2xl font-bold text-[#0B2545] mb-2">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
+          <StoreIcon className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
+          <h1 className="font-display text-2xl font-bold text-[#131642] mb-2">
             Panel para Comercios Adheridos
           </h1>
-          <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
+          <p className="text-sm text-[#43426F] max-w-md mx-auto mb-6">
             Ingresá con el correo de Google registrado para tu bodega o verdulería y recibí alertas en vivo cuando entra un pedido para la moto.
           </p>
           {signInError && (
@@ -286,12 +286,12 @@ export function MerchantPortalView({
   if (!isAdmin && !activeStore) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
-        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
-          <StoreIcon className="w-10 h-10 text-sky-300 mx-auto mb-3" />
-          <h1 className="font-display text-xl font-bold text-[#0B2545] mb-2">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
+          <StoreIcon className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
+          <h1 className="font-display text-xl font-bold text-[#131642] mb-2">
             Tu correo ({user.email}) aún no está vinculado a un comercio
           </h1>
-          <p className="text-sm text-slate-600 max-w-md mx-auto">
+          <p className="text-sm text-[#43426F] max-w-md mx-auto">
             Pedile al coordinador de BODEGA EXPRESS que registre este correo en la ficha privada de tu local dentro de Flota Moto para recibir los pedidos automáticamente.
           </p>
         </div>
@@ -302,12 +302,12 @@ export function MerchantPortalView({
   if (!isAdmin && activeStore && activeStore.merchantUid !== user.uid) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
-        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
-          <PackageCheck className="w-10 h-10 text-teal-600 mx-auto mb-3" />
-          <h1 className="font-display text-xl font-bold text-[#0B2545] mb-2">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
+          <PackageCheck className="w-10 h-10 text-[#4D7C0F] mx-auto mb-3" />
+          <h1 className="font-display text-xl font-bold text-[#131642] mb-2">
             Vincular {activeStore.name} a tu cuenta
           </h1>
-          <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
+          <p className="text-sm text-[#43426F] max-w-md mx-auto mb-6">
             Confirmá la vinculación por única vez para recibir alertas sonoras y pedidos en vivo de tu local.
           </p>
           <button
@@ -325,18 +325,18 @@ export function MerchantPortalView({
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 animate-bx-enter">
       {/* Header & Controls */}
-      <div className="bg-white border border-sky-100 rounded-2xl overflow-hidden shadow-xs mb-6">
+      <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl overflow-hidden shadow-xs mb-6">
         <div className="h-1 w-full bx-gradient-brand" aria-hidden="true" />
         <div className="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-teal-700 mb-1">
+            <p className="text-xs font-semibold text-[#3F6212] mb-1">
               {isAdmin ? 'Vista previa de comercio (Modo Operador)' : 'Panel en vivo del comercio'}
             </p>
-            <h1 className="font-display text-2xl font-bold text-[#0B2545]">
+            <h1 className="font-display text-2xl font-bold text-[#131642]">
               {activeStore ? activeStore.name : 'Seleccioná un comercio'}
             </h1>
             {activeStore && (
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-[#5B5988] mt-1">
                 {activeStore.neighborhood} · Tarifa moto {formatMoney(activeStore.deliveryFee)}
               </p>
             )}
@@ -347,7 +347,7 @@ export function MerchantPortalView({
               <select
                 value={selectedAdminStoreId}
                 onChange={(e) => setSelectedAdminStoreId(e.target.value)}
-                className="px-3 py-2 text-xs font-medium bg-sky-50 border border-sky-200 rounded-lg text-[#0B2545] focus:outline-none focus:ring-2 focus:ring-cyan-500/25"
+                className="px-3 py-2 text-xs font-medium bg-[#EDE7FF] border border-[#C4B5FD] rounded-lg text-[#131642] focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
               >
                 {stores.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -361,11 +361,11 @@ export function MerchantPortalView({
               onClick={() => setSoundEnabled((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
                 soundEnabled
-                  ? 'bg-cyan-50 text-sky-900 border-cyan-200'
-                  : 'bg-white text-slate-600 border-sky-200'
+                  ? 'bg-[#EDE7FF] text-[#131642] border-[#C4B5FD]'
+                  : 'bg-[#F7F4FF] text-[#43426F] border-[#C4B5FD]'
               }`}
             >
-              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-teal-600" /> : <VolumeX className="w-3.5 h-3.5" />}
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#4D7C0F]" /> : <VolumeX className="w-3.5 h-3.5" />}
               {soundEnabled ? 'Sonido activo' : 'Sonido silenciado'}
             </button>
 
@@ -373,8 +373,8 @@ export function MerchantPortalView({
               onClick={() => void handleEnableBrowserNotifications()}
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
                 notifPermission === 'granted'
-                  ? 'bg-[#0B2545] text-white border-[#0B2545]'
-                  : 'bg-white text-[#0B2545] border-sky-200 hover:bg-sky-50'
+                  ? 'bg-[#131642] text-white border-[#131642]'
+                  : 'bg-[#F7F4FF] text-[#131642] border-[#C4B5FD] hover:bg-[#EDE7FF]'
               }`}
             >
               <Bell className="w-3.5 h-3.5" />
@@ -386,7 +386,7 @@ export function MerchantPortalView({
                 onClick={() => void handleToggleStoreOpen()}
                 className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
                   activeStore.isOpen
-                    ? 'bg-teal-600 text-white border-teal-600 hover:bg-teal-700'
+                    ? 'bg-[#4D7C0F] text-white border-[#3F6212] hover:bg-[#3F6212]'
                     : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
                 }`}
               >
@@ -413,7 +413,7 @@ export function MerchantPortalView({
           </div>
           <button
             onClick={() => playOrderAlertChime('new_order')}
-            className="px-3 py-1.5 text-xs font-medium bg-white border border-amber-300 text-amber-900 rounded-lg hover:bg-amber-100"
+            className="px-3 py-1.5 text-xs font-medium bg-[#F7F4FF] border border-amber-300 text-amber-900 rounded-lg hover:bg-amber-100"
           >
             Probar sonido
           </button>
@@ -421,13 +421,13 @@ export function MerchantPortalView({
       )}
 
       {/* Sub-navigation Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-white border border-sky-100 rounded-xl shadow-2xs w-fit mb-6">
+      <div className="flex items-center gap-1 p-1 bg-[#F7F4FF] border border-[#D6CCFF] rounded-xl shadow-2xs w-fit mb-6">
         <button
           onClick={() => setActiveTab('orders')}
           className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${
             activeTab === 'orders'
               ? 'bx-gradient-brand text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#0B2545] hover:bg-sky-50'
+              : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
           }`}
         >
           Pedidos recibidos ({visibleOrders.length})
@@ -437,7 +437,7 @@ export function MerchantPortalView({
           className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${
             activeTab === 'stock'
               ? 'bx-gradient-brand text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#0B2545] hover:bg-sky-50'
+              : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
           }`}
         >
           Control de stock ({storeProducts.length})
@@ -446,16 +446,16 @@ export function MerchantPortalView({
 
       {activeTab === 'orders' ? (
         ordersLoading ? (
-          <div className="bg-white border border-sky-100 rounded-xl p-8 text-center text-sm text-slate-500">
+          <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-xl p-8 text-center text-sm text-[#5B5988]">
             Cargando pedidos en vivo...
           </div>
         ) : visibleOrders.length === 0 ? (
-          <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center shadow-xs">
-            <Clock className="w-9 h-9 text-sky-300 mx-auto mb-3" />
-            <h2 className="font-display text-lg font-semibold text-[#0B2545] mb-1">
+          <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-12 text-center shadow-xs">
+            <Clock className="w-9 h-9 text-[#8B7CE8] mx-auto mb-3" />
+            <h2 className="font-display text-lg font-semibold text-[#131642] mb-1">
               Sin pedidos por ahora en {activeStore?.name || 'este local'}
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-[#5B5988]">
               Dejá esta pestaña abierta: cuando un vecino haga un pedido sonará la alerta al instante.
             </p>
           </div>
@@ -466,12 +466,12 @@ export function MerchantPortalView({
               return (
                 <div
                   key={order.id}
-                  className="bg-white border border-sky-100 rounded-2xl p-5 sm:p-6 shadow-xs"
+                  className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-5 sm:p-6 shadow-xs"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-sky-100">
+                  <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#D6CCFF]">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-1">
-                        <span className="font-mono font-semibold text-[#0B2545]">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#5B5988] mb-1">
+                        <span className="font-mono font-semibold text-[#131642]">
                           #{order.orderCode}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -479,9 +479,9 @@ export function MerchantPortalView({
                         <span aria-hidden="true">·</span>
                         <span>Cliente: {order.customerName}</span>
                       </div>
-                      <p className="text-sm font-medium text-[#0B2545]">
+                      <p className="text-sm font-medium text-[#131642]">
                         Total productos para tu caja:{' '}
-                        <span className="font-mono font-bold text-teal-700 tabular-nums">
+                        <span className="font-mono font-bold text-[#3F6212] tabular-nums">
                           {formatMoney(order.itemsSubtotal)}
                         </span>
                       </p>
@@ -499,34 +499,34 @@ export function MerchantPortalView({
                           key={`${item.productId}-${idx}`}
                           className="flex items-center justify-between text-sm"
                         >
-                          <span className="text-slate-800">
-                            <strong className="font-mono text-[#0B2545]">{item.quantity}x</strong> {item.name}{' '}
+                          <span className="text-[#1E225B]">
+                            <strong className="font-mono text-[#131642]">{item.quantity}x</strong> {item.name}{' '}
                             <span className="text-slate-400 text-xs">({item.unit})</span>
                           </span>
-                          <span className="font-mono tabular-nums text-slate-700">
+                          <span className="font-mono tabular-nums text-[#2E2D59]">
                             {formatMoney(item.price * item.quantity)}
                           </span>
                         </div>
                       ))}
                     </div>
 
-                    <div className="bg-sky-50/60 border border-sky-100 rounded-lg p-3.5 text-xs text-slate-700 space-y-1">
+                    <div className="bg-[#EDE7FF]/60 border border-[#D6CCFF] rounded-lg p-3.5 text-xs text-[#2E2D59] space-y-1">
                       <p>
-                        <strong className="text-[#0B2545]">Pago:</strong>{' '}
+                        <strong className="text-[#131642]">Pago:</strong>{' '}
                         {PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
                       </p>
                       {order.customerNotes && (
                         <p>
-                          <strong className="text-[#0B2545]">Nota del cliente:</strong>{' '}
+                          <strong className="text-[#131642]">Nota del cliente:</strong>{' '}
                           {order.customerNotes}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-sky-100 flex flex-wrap items-center justify-end gap-3">
+                  <div className="pt-4 border-t border-[#D6CCFF] flex flex-wrap items-center justify-end gap-3">
                     {order.status === 'quoting' && (
-                      <span className="text-xs text-sky-900 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg">
+                      <span className="text-xs text-[#131642] bg-[#EDE7FF] border border-[#C4B5FD] px-3 py-1.5 rounded-lg">
                         Esperando que Flota Moto asigne la tarifa de envío ($1–$3) al cliente
                       </span>
                     )}
@@ -534,7 +534,7 @@ export function MerchantPortalView({
                       <button
                         onClick={() => void handleAdvanceOrder(order, 'preparing')}
                         disabled={updatingOrderId === order.id}
-                        className="px-4 py-2 bg-[#0B2545] text-white text-xs font-semibold rounded-lg hover:bg-sky-900 transition-colors disabled:opacity-50"
+                        className="px-4 py-2 bg-[#131642] text-white text-xs font-semibold rounded-lg hover:bg-[#131642] transition-colors disabled:opacity-50"
                       >
                         {updatingOrderId === order.id ? 'Confirmando...' : 'Confirmar y armar bolsa'}
                       </button>
@@ -556,23 +556,23 @@ export function MerchantPortalView({
           </div>
         )
       ) : (
-        <div className="bg-white border border-sky-100 rounded-2xl overflow-hidden shadow-xs">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-sky-100 bg-sky-50/70 text-xs font-semibold text-sky-900">
+                <tr className="border-b border-[#D6CCFF] bg-[#EDE7FF]/70 text-xs font-semibold text-[#131642]">
                   <th className="py-3 px-4">Producto</th>
                   <th className="py-3 px-4">Presentación</th>
                   <th className="py-3 px-4 text-right">Precio</th>
                   <th className="py-3 px-4 text-right">Disponibilidad</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-sky-50 text-sm">
+              <tbody className="divide-y divide-[#E3DBFF] text-sm">
                 {storeProducts.map((product) => (
-                  <tr key={product.id} className="hover:bg-sky-50/40">
-                    <td className="py-3 px-4 font-medium text-[#0B2545]">{product.name}</td>
-                    <td className="py-3 px-4 text-slate-500">{product.unit}</td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#0B2545]">
+                  <tr key={product.id} className="hover:bg-[#EDE7FF]/40">
+                    <td className="py-3 px-4 font-medium text-[#131642]">{product.name}</td>
+                    <td className="py-3 px-4 text-[#5B5988]">{product.unit}</td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#131642]">
                       {formatMoney(product.price)}
                     </td>
                     <td className="py-3 px-4 text-right">
@@ -580,7 +580,7 @@ export function MerchantPortalView({
                         onClick={() => void handleToggleProductStock(product)}
                         className={`px-3 py-1 rounded-md text-xs font-semibold border transition-colors ${
                           product.inStock
-                            ? 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100'
+                            ? 'bg-[#ECFCCB] text-[#365314] border-[#BEF264] hover:bg-[#D9F99D]'
                             : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
                         }`}
                       >

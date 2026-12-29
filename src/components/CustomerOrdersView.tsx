@@ -263,17 +263,17 @@ export function CustomerOrdersView({
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#0B2545] transition-colors mb-4 py-1"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#2D3282] hover:text-[#131642] transition-colors mb-4 py-1"
         >
           <ArrowLeft className="w-4 h-4" />
           Volver a las tiendas
         </button>
-        <div className="bg-white border border-sky-100 rounded-2xl p-10 text-center shadow-sm shadow-sky-950/5">
-          <Package className="w-10 h-10 text-sky-300 mx-auto mb-3" />
-          <h1 className="font-display text-2xl font-bold text-[#0B2545] mb-2">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
+          <Package className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
+          <h1 className="font-display text-2xl font-bold text-[#131642] mb-2">
             Seguimiento de tus pedidos
           </h1>
-          <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
+          <p className="text-sm text-[#43426F] max-w-md mx-auto mb-6">
             Ingresá con Google o con tu correo para compartir tu ubicación por chat, ver tu tarifa de envío asignada y seguir tu moto en vivo.
           </p>
           {googleError && (
@@ -313,13 +313,13 @@ export function CustomerOrdersView({
             </button>
             <button
               onClick={() => onOpenAuth('register')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-50 border border-sky-200 text-[#0B2545] text-sm font-semibold rounded-lg hover:bg-sky-100 transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#EDE7FF] border border-[#C4B5FD] text-[#131642] text-sm font-semibold rounded-lg hover:bg-[#DDD5FF] transition-colors"
             >
               Registrarme con correo
             </button>
             <button
               onClick={() => onOpenAuth('login')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0B2545] text-white text-sm font-medium rounded-lg hover:bg-sky-900 transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#131642] text-white text-sm font-medium rounded-lg hover:bg-[#131642] transition-colors"
             >
               Iniciar sesión
             </button>
@@ -335,7 +335,7 @@ export function CustomerOrdersView({
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#0B2545] transition-colors mb-4 py-1"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#2D3282] hover:text-[#131642] transition-colors mb-4 py-1"
         >
           <ArrowLeft className="w-4 h-4" />
           Volver a las tiendas
@@ -354,7 +354,7 @@ export function CustomerOrdersView({
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-[#0B2545] transition-colors py-1.5 min-h-[40px]"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#2D3282] hover:text-[#131642] transition-colors py-1.5 min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" />
           Volver atrás
@@ -363,16 +363,16 @@ export function CustomerOrdersView({
 
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-[#0B2545] tracking-tight">
+          <h1 className="font-display text-2xl font-extrabold text-[#131642] tracking-tight">
             Mis pedidos
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-[#43426F] mt-1">
             Chateá con el administrador para detallar dónde estás ubicado y ver tu tarifa de envío ($1, $2 o $3).
           </p>
         </div>
         <button
           onClick={onExploreStores}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-sky-800 bg-white border border-sky-200 rounded-xl hover:bg-sky-50 transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#1E225B] bg-[#F7F4FF] border border-[#C4B5FD] rounded-xl hover:bg-[#EDE7FF] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           Ver todas las tiendas
@@ -380,9 +380,9 @@ export function CustomerOrdersView({
       </div>
 
       {justPlacedOrderCode && (
-        <div className="mb-6 bg-teal-50 border border-teal-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-teal-950">
+        <div className="mb-6 bg-[#ECFCCB] border border-[#BEF264] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-[#1A2E05]">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <CheckCircle2 className="w-5 h-5 text-teal-600 shrink-0" />
+            <CheckCircle2 className="w-5 h-5 text-[#4D7C0F] shrink-0" />
             <div className="text-sm">
               <strong className="font-semibold">Pedido {justPlacedOrderCode} enviado.</strong>{' '}
               Usá el chat de abajo si querés dar más referencias de dónde estás ubicado mientras el administrador asigna tu tarifa de envío.
@@ -391,7 +391,7 @@ export function CustomerOrdersView({
           <button
             type="button"
             onClick={handleBack}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-teal-300 text-teal-900 text-xs font-semibold rounded-lg hover:bg-teal-100/60 transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F7F4FF] border border-[#A3E635] text-[#131642] text-xs font-semibold rounded-lg hover:bg-[#D9F99D]/60 transition-colors shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Volver a la tienda
@@ -402,19 +402,19 @@ export function CustomerOrdersView({
       {loading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="bg-white border border-sky-100 rounded-xl p-6 animate-pulse space-y-3">
-              <div className="h-4 w-40 bg-sky-100 rounded" />
-              <div className="h-5 w-64 bg-sky-100 rounded" />
+            <div key={i} className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-xl p-6 animate-pulse space-y-3">
+              <div className="h-4 w-40 bg-[#DDD5FF] rounded" />
+              <div className="h-5 w-64 bg-[#DDD5FF] rounded" />
             </div>
           ))}
         </div>
       ) : orders.length === 0 ? (
-        <div className="bg-white border border-sky-100 rounded-2xl p-12 text-center shadow-xs">
-          <Bike className="w-10 h-10 text-sky-300 mx-auto mb-3" />
-          <h2 className="font-display text-lg font-semibold text-[#0B2545] mb-1">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-12 text-center shadow-xs">
+          <Bike className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
+          <h2 className="font-display text-lg font-semibold text-[#131642] mb-1">
             Todavía no hiciste pedidos
           </h2>
-          <p className="text-sm text-slate-600 mb-6">
+          <p className="text-sm text-[#43426F] mb-6">
             Explorá las verdulerías, bodegas y locales de comida rápida para armar tu primera compra sin recargos.
           </p>
           <button
@@ -434,12 +434,12 @@ export function CustomerOrdersView({
             return (
               <div
                 key={order.id}
-                className="bg-white border border-sky-100 rounded-2xl overflow-hidden shadow-xs"
+                className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl overflow-hidden shadow-xs"
               >
-                <div className="p-5 sm:p-6 border-b border-sky-100 flex flex-wrap items-center justify-between gap-4">
+                <div className="p-5 sm:p-6 border-b border-[#D6CCFF] flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-1">
-                      <span className="font-mono font-semibold text-[#0B2545]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#5B5988] mb-1">
+                      <span className="font-mono font-semibold text-[#131642]">
                         #{order.orderCode}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -449,7 +449,7 @@ export function CustomerOrdersView({
                         {PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
                       </span>
                     </div>
-                    <h2 className="font-display text-lg font-bold text-[#0B2545]">
+                    <h2 className="font-display text-lg font-bold text-[#131642]">
                       {order.storeName}
                     </h2>
                   </div>
@@ -460,7 +460,7 @@ export function CustomerOrdersView({
                 </div>
 
                 {isQuoting && (
-                  <div className="px-5 sm:px-6 py-3.5 bg-sky-50 border-b border-sky-200 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0B2545]">
+                  <div className="px-5 sm:px-6 py-3.5 bg-[#EDE7FF] border-b border-[#C4B5FD] flex flex-wrap items-center justify-between gap-3 text-xs text-[#131642]">
                     <span>
                       Tu pedido fue recibido. El administrador está revisando tu sector ({order.customerSector || 'informado'}) para sumarte la comisión de envío ($1 a $3) y calcular tu total completo.
                     </span>
@@ -481,7 +481,7 @@ export function CustomerOrdersView({
 
                 {/* Progress Stepper */}
                 {order.status !== 'cancelled' && (
-                  <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-sky-50/40 border-b border-sky-100">
+                  <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#EDE7FF]/40 border-b border-[#D6CCFF]">
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-2">
                       {PROGRESS_STEPS.map((step, idx) => {
                         const reached = activeStepIndex >= idx;
@@ -489,12 +489,12 @@ export function CustomerOrdersView({
                           <div key={step.status} className="flex flex-col gap-1.5">
                             <div
                               className={`h-1.5 rounded-full transition-colors ${
-                                reached ? 'bx-gradient-brand' : 'bg-sky-100'
+                                reached ? 'bx-gradient-brand' : 'bg-[#DDD5FF]'
                               }`}
                             />
                             <span
                               className={`text-[11px] font-medium truncate ${
-                                reached ? 'text-[#0B2545] font-semibold' : 'text-slate-400'
+                                reached ? 'text-[#131642] font-semibold' : 'text-slate-400'
                               }`}
                             >
                               {step.label}
@@ -509,52 +509,52 @@ export function CustomerOrdersView({
                 <div className="p-5 sm:p-6 space-y-5">
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
                     <div className="md:col-span-7 space-y-2">
-                      <p className="text-xs font-semibold text-sky-800 mb-2">Detalle de compra</p>
+                      <p className="text-xs font-semibold text-[#1E225B] mb-2">Detalle de compra</p>
                       {order.items.map((item, idx) => (
                         <div
                           key={`${item.productId}-${idx}`}
-                          className="flex items-center justify-between text-sm text-slate-700"
+                          className="flex items-center justify-between text-sm text-[#2E2D59]"
                         >
                           <span>
-                            <strong className="font-mono text-[#0B2545]">{item.quantity}x</strong>{' '}
+                            <strong className="font-mono text-[#131642]">{item.quantity}x</strong>{' '}
                             {item.name} <span className="text-slate-400">({item.unit})</span>
                           </span>
-                          <span className="font-mono tabular-nums text-[#0B2545]">
+                          <span className="font-mono tabular-nums text-[#131642]">
                             {formatMoney(item.price * item.quantity)}
                           </span>
                         </div>
                       ))}
                     </div>
 
-                    <div className="md:col-span-5 bg-sky-50/60 border border-sky-200/80 rounded-xl p-4 space-y-2 text-xs">
-                      <div className="flex justify-between text-slate-600">
+                    <div className="md:col-span-5 bg-[#EDE7FF]/60 border border-[#C4B5FD]/80 rounded-xl p-4 space-y-2 text-xs">
+                      <div className="flex justify-between text-[#43426F]">
                         <span>Subtotal tienda</span>
-                        <span className="font-mono tabular-nums text-[#0B2545]">
+                        <span className="font-mono tabular-nums text-[#131642]">
                           {formatMoney(order.itemsSubtotal)}
                         </span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-[#43426F]">
                         <span>Envío en moto</span>
                         {isQuoting ? (
-                          <span className="font-medium text-sky-700">Por asignar ($1–$3)</span>
+                          <span className="font-medium text-[#2D3282]">Por asignar ($1–$3)</span>
                         ) : (
-                          <span className="font-mono tabular-nums text-teal-700 font-semibold">
+                          <span className="font-mono tabular-nums text-[#3F6212] font-semibold">
                             {formatMoney(order.deliveryFee)}
                           </span>
                         )}
                       </div>
-                      <div className="pt-2 border-t border-sky-200 flex justify-between text-sm font-bold text-[#0B2545]">
+                      <div className="pt-2 border-t border-[#C4B5FD] flex justify-between text-sm font-bold text-[#131642]">
                         <span>{isQuoting ? 'Subtotal actual' : 'Total a pagar'}</span>
                         <span className="font-mono tabular-nums">{formatMoney(order.totalAmount)}</span>
                       </div>
                       {order.customerSector && (
-                        <div className="pt-2 text-slate-600 flex items-start gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-cyan-600" />
+                        <div className="pt-2 text-[#43426F] flex items-start gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#4D7C0F]" />
                           <span>Sector: {order.customerSector}</span>
                         </div>
                       )}
-                      <div className="text-slate-500 flex items-start gap-1.5">
-                        <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0 text-sky-600" />
+                      <div className="text-[#5B5988] flex items-start gap-1.5">
+                        <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#3730A3]" />
                         <span>Entrega en {order.customerAddress}</span>
                       </div>
                     </div>
@@ -562,28 +562,28 @@ export function CustomerOrdersView({
 
                   {/* Unified Single-Account Payment Details once fee is assigned */}
                   {!isQuoting && order.status !== 'cancelled' && (
-                    <div className="bg-sky-50/70 border border-cyan-200 rounded-xl p-4 space-y-3">
+                    <div className="bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-xl p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Wallet className="w-4 h-4 text-sky-700 shrink-0" />
-                          <span className="text-xs font-bold text-[#0B2545]">
+                          <Wallet className="w-4 h-4 text-[#2D3282] shrink-0" />
+                          <span className="text-xs font-bold text-[#131642]">
                             Pago completo a una sola cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]})
                           </span>
                         </div>
-                        <span className="font-mono text-sm font-bold text-teal-800">
+                        <span className="font-mono text-sm font-bold text-[#365314]">
                           Total: {formatMoney(order.totalAmount)} ({formatMoney(order.itemsSubtotal)} + {formatMoney(order.deliveryFee)} envío)
                         </span>
                       </div>
 
                       {order.paymentMethod === 'efectivo' ? (
-                        <p className="text-xs text-slate-700">
+                        <p className="text-xs text-[#2E2D59]">
                           Abonás el total completo de <strong>{formatMoney(order.totalAmount)}</strong> en efectivo al recibir el pedido.
                         </p>
                       ) : (
                         <div className="space-y-2">
                           {getAccountDetail(order.paymentMethod) ? (
-                            <div className="bg-white border border-sky-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
-                              <p className="text-xs text-slate-800 whitespace-pre-wrap break-words">
+                            <div className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
+                              <p className="text-xs text-[#1E225B] whitespace-pre-wrap break-words">
                                 {getAccountDetail(order.paymentMethod)}
                               </p>
                               <button
@@ -594,11 +594,11 @@ export function CustomerOrdersView({
                                     getAccountDetail(order.paymentMethod),
                                   )
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-[#0B2545] text-white rounded-md hover:bg-sky-800 shrink-0"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-[#131642] text-white rounded-md hover:bg-[#131642] shrink-0"
                               >
                                 {copiedKey === `${order.id}-${order.paymentMethod}` ? (
                                   <>
-                                    <Check className="w-3 h-3 text-cyan-300" />
+                                    <Check className="w-3 h-3 text-[#C6FF00]" />
                                     Copiado
                                   </>
                                 ) : (
@@ -610,22 +610,22 @@ export function CustomerOrdersView({
                               </button>
                             </div>
                           ) : (
-                            <p className="text-xs text-slate-600">
+                            <p className="text-xs text-[#43426F]">
                               Consultá los datos de {PAYMENT_METHOD_LABELS[order.paymentMethod]} por el chat o WhatsApp para completar el pago único.
                             </p>
                           )}
 
                           {/* Show any other configured accounts in case customer prefers another option */}
                           {operatorConfig && (
-                            <div className="flex flex-wrap gap-2 text-[11px] text-slate-600">
+                            <div className="flex flex-wrap gap-2 text-[11px] text-[#43426F]">
                               {(['pago_movil', 'transferencia', 'zelle', 'binance'] as PaymentMethod[])
                                 .filter((m) => m !== order.paymentMethod && Boolean(getAccountDetail(m)))
                                 .map((altMethod) => (
                                   <div
                                     key={altMethod}
-                                    className="bg-white border border-sky-200 rounded-md px-2.5 py-1.5"
+                                    className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-md px-2.5 py-1.5"
                                   >
-                                    <strong className="text-[#0B2545]">{PAYMENT_METHOD_LABELS[altMethod]}:</strong>{' '}
+                                    <strong className="text-[#131642]">{PAYMENT_METHOD_LABELS[altMethod]}:</strong>{' '}
                                     <span>{getAccountDetail(altMethod)}</span>
                                   </div>
                                 ))}
@@ -635,31 +635,31 @@ export function CustomerOrdersView({
                       )}
 
                       {operatorConfig?.paymentNotes && (
-                        <p className="text-[11px] text-sky-900">{operatorConfig.paymentNotes}</p>
+                        <p className="text-[11px] text-[#131642]">{operatorConfig.paymentNotes}</p>
                       )}
 
                       {/* In-App Payment Reference & Capture Uploader */}
                       {order.paymentMethod !== 'efectivo' && (
-                        <div className="bg-white border border-sky-200 rounded-lg p-3.5 space-y-3">
+                        <div className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg p-3.5 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-[#0B2545] flex items-center gap-1.5">
-                              <Receipt className="w-3.5 h-3.5 text-sky-600" />
+                            <span className="text-xs font-semibold text-[#131642] flex items-center gap-1.5">
+                              <Receipt className="w-3.5 h-3.5 text-[#3730A3]" />
                               Anotar referencia y enviar capture en la aplicación
                             </span>
                             {(order.paymentReference || order.paymentReceiptPhoto) && (
-                              <span className="text-[11px] font-semibold text-teal-700">
+                              <span className="text-[11px] font-semibold text-[#3F6212]">
                                 Comprobante cargado
                               </span>
                             )}
                           </div>
 
                           {(order.paymentReference || order.paymentReceiptPhoto) && (
-                            <div className="flex flex-wrap items-center gap-3 bg-teal-50/70 border border-teal-200 rounded-lg p-2.5 text-xs">
+                            <div className="flex flex-wrap items-center gap-3 bg-[#ECFCCB]/70 border border-[#BEF264] rounded-lg p-2.5 text-xs">
                               {order.paymentReceiptPhoto && (
                                 <button
                                   type="button"
                                   onClick={() => setLightboxPhoto(order.paymentReceiptPhoto || null)}
-                                  className="w-12 h-12 rounded-md border border-teal-300 bg-white overflow-hidden shrink-0"
+                                  className="w-12 h-12 rounded-md border border-[#A3E635] bg-[#F7F4FF] overflow-hidden shrink-0"
                                 >
                                   <img
                                     src={order.paymentReceiptPhoto}
@@ -670,11 +670,11 @@ export function CustomerOrdersView({
                               )}
                               <div className="min-w-0 flex-1">
                                 {order.paymentReference && (
-                                  <p className="font-mono font-semibold text-[#0B2545]">
+                                  <p className="font-mono font-semibold text-[#131642]">
                                     Referencia: {order.paymentReference}
                                   </p>
                                 )}
-                                <p className="text-[11px] text-teal-800">
+                                <p className="text-[11px] text-[#365314]">
                                   Ya quedó visible para el administrador en este pedido y en el chat.
                                 </p>
                               </div>
@@ -691,13 +691,13 @@ export function CustomerOrdersView({
                                       onChange={(e) => updateRefInput(order.id, e.target.value)}
                                       maxLength={BLUEPRINT_LIMITS.PAYMENT_REF_MAX}
                                       placeholder="Nro. de referencia del pago (ej. 123456)"
-                                      className="w-full px-3 py-2 text-xs font-mono border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                                      className="w-full px-3 py-2 text-xs font-mono border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                                     />
                                 </div>
 
                                 <div className="sm:col-span-3">
-                                  <label className="w-full cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-sky-50 border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-100 transition-colors">
-                                    <Camera className="w-3.5 h-3.5 text-sky-700 shrink-0" />
+                                  <label className="w-full cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#EDE7FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#DDD5FF] transition-colors">
+                                    <Camera className="w-3.5 h-3.5 text-[#2D3282] shrink-0" />
                                     <span className="truncate">
                                       {captureInputs[order.id] || order.paymentReceiptPhoto
                                         ? 'Cambiar capture'
@@ -729,11 +729,11 @@ export function CustomerOrdersView({
                               </div>
 
                               {captureInputs[order.id] && (
-                                <div className="flex items-center gap-2 text-[11px] text-slate-600">
+                                <div className="flex items-center gap-2 text-[11px] text-[#43426F]">
                                   <img
                                     src={captureInputs[order.id]}
                                     alt="Vista previa de capture"
-                                    className="w-10 h-10 rounded object-cover border border-sky-200"
+                                    className="w-10 h-10 rounded object-cover border border-[#C4B5FD]"
                                   />
                                   <span>Capture seleccionado listo para guardar y enviar al chat.</span>
                                   <button
@@ -752,7 +752,7 @@ export function CustomerOrdersView({
                                 <p className="text-[11px] text-red-700">{proofErrors[order.id]}</p>
                               )}
                               {proofSavedId === order.id && (
-                                <p className="text-[11px] text-teal-700 font-semibold">
+                                <p className="text-[11px] text-[#3F6212] font-semibold">
                                   Comprobante y referencia enviados al administrador.
                                 </p>
                               )}
@@ -767,7 +767,7 @@ export function CustomerOrdersView({
                             href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp, order)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 text-white text-xs font-semibold rounded-lg hover:bg-teal-700 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#4D7C0F] text-white text-xs font-semibold rounded-lg hover:bg-[#3F6212] transition-colors"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                             También enviar por WhatsApp
@@ -794,7 +794,7 @@ export function CustomerOrdersView({
                 </div>
 
                 {(order.status === 'quoting' || order.status === 'new') && (
-                  <div className="px-5 sm:px-6 py-3 bg-sky-50/40 border-t border-sky-100 flex justify-end">
+                  <div className="px-5 sm:px-6 py-3 bg-[#EDE7FF]/40 border-t border-[#D6CCFF] flex justify-end">
                     <button
                       onClick={() => void handleCancelOrder(order)}
                       disabled={cancellingId === order.id}
@@ -813,20 +813,20 @@ export function CustomerOrdersView({
 
       {lightboxPhoto && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B2545]/75 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#131642]/75 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           onClick={() => setLightboxPhoto(null)}
         >
           <div
-            className="relative max-w-lg w-full bg-white rounded-2xl p-3 shadow-2xl border border-sky-100"
+            className="relative max-w-lg w-full bg-[#F7F4FF] rounded-2xl p-3 shadow-2xl border border-[#D6CCFF]"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setLightboxPhoto(null)}
               aria-label="Cerrar comprobante"
-              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#0B2545] text-white flex items-center justify-center hover:bg-sky-800"
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#131642] text-white flex items-center justify-center hover:bg-[#131642]"
             >
               <X className="w-4 h-4" />
             </button>

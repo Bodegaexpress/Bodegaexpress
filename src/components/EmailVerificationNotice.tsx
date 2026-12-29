@@ -48,23 +48,23 @@ export function EmailVerificationNotice({
 
   return (
     <div
-      className={`bg-sky-50 border border-sky-200 rounded-xl text-[#0B2545] ${
+      className={`bg-[#EDE7FF] border border-[#C4B5FD] rounded-xl text-[#131642] ${
         compact ? 'p-4 space-y-3' : 'p-6 sm:p-8 space-y-4 text-center'
       }`}
     >
-      <MailCheck className={`w-8 h-8 text-sky-700 ${compact ? '' : 'mx-auto'}`} />
+      <MailCheck className={`w-8 h-8 text-[#2D3282] ${compact ? '' : 'mx-auto'}`} />
       <div>
-        <h3 className="font-display text-base font-bold text-[#0B2545]">
+        <h3 className="font-display text-base font-bold text-[#131642]">
           Confirmá tu correo electrónico
         </h3>
-        <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+        <p className="text-xs text-[#2E2D59] mt-1 leading-relaxed">
           Enviamos un enlace de verificación a <strong>{user.email}</strong>. Confirmá tu correo para proteger tu cuenta y habilitar tus pedidos y el chat en vivo.
         </p>
       </div>
 
       {feedback && (
-        <p className="text-xs text-teal-900 bg-white border border-teal-200 rounded-lg px-3 py-2 flex items-center justify-center gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-teal-600" />
+        <p className="text-xs text-[#131642] bg-[#F7F4FF] border border-[#BEF264] rounded-lg px-3 py-2 flex items-center justify-center gap-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#4D7C0F]" />
           <span>{feedback}</span>
         </p>
       )}
@@ -84,7 +84,7 @@ export function EmailVerificationNotice({
           type="button"
           onClick={() => void handleResend()}
           disabled={resending}
-          className="px-4 py-2 bg-white border border-sky-200 text-sky-900 text-xs font-medium rounded-lg hover:bg-sky-100 transition-colors disabled:opacity-60"
+          className="px-4 py-2 bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] text-xs font-medium rounded-lg hover:bg-[#DDD5FF] transition-colors disabled:opacity-60"
         >
           {resending ? 'Enviando...' : 'Reenviar enlace'}
         </button>

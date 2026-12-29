@@ -224,35 +224,35 @@ export function OrderLocationChat({
   };
 
   return (
-    <div className="border border-sky-200 rounded-xl bg-sky-50/40 overflow-hidden">
+    <div className="border border-[#C4B5FD] rounded-xl bg-[#EDE7FF]/40 overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-sky-100/50 transition-colors"
+        className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#DDD5FF]/50 transition-colors"
       >
         <div className="flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-sky-700 shrink-0" />
-          <span className="text-xs font-semibold text-[#0B2545]">
+          <MessageSquare className="w-4 h-4 text-[#2D3282] shrink-0" />
+          <span className="text-xs font-semibold text-[#131642]">
             Chat de ubicación y comprobantes · Pedido #{orderCode}
           </span>
         </div>
-        <span className="text-xs font-semibold text-teal-700">
+        <span className="text-xs font-semibold text-[#3F6212]">
           {expanded ? 'Ocultar chat' : 'Abrir chat en vivo'}
         </span>
       </button>
 
       {expanded && (
-        <div className="border-t border-sky-200 bg-white">
+        <div className="border-t border-[#C4B5FD] bg-[#F7F4FF]">
           {!isAdmin && adminWhatsapp && (
-            <div className="px-4 py-2.5 bg-sky-50 border-b border-sky-100 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-[#0B2545]">
+            <div className="px-4 py-2.5 bg-[#EDE7FF] border-b border-[#D6CCFF] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-[#131642]">
                 ¿Preferís coordinar el envío o enviar el comprobante por WhatsApp?
               </span>
               <a
                 href={buildWhatsAppAdminCoordUrl(adminWhatsapp, order)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-teal-600 text-white text-[11px] font-semibold rounded-md hover:bg-teal-700 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#4D7C0F] text-white text-[11px] font-semibold rounded-md hover:bg-[#3F6212] transition-colors"
               >
                 <MessageCircle className="w-3 h-3" />
                 Acordar por WhatsApp ({adminWhatsapp})
@@ -265,7 +265,7 @@ export function OrderLocationChat({
             {loading ? (
               <p className="text-xs text-slate-400 text-center py-4">Cargando mensajes...</p>
             ) : messages.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-4">
+              <p className="text-xs text-[#5B5988] text-center py-4">
                 {isAdmin
                   ? 'Todavía no hay mensajes. Podés pedirle referencias exactas al cliente o confirmar su tarifa y pago.'
                   : 'Escribí dónde estás ubicado, anotá tu número de referencia o enviá el capture de tu pago por aquí.'}
@@ -281,8 +281,8 @@ export function OrderLocationChat({
                     <div
                       className={`max-w-[85%] rounded-xl px-3.5 py-2 text-xs leading-relaxed ${
                         msg.senderRole === 'admin'
-                          ? 'bg-[#0B2545] text-white shadow-xs'
-                          : 'bg-cyan-50 text-[#0B2545] border border-cyan-200'
+                          ? 'bg-[#131642] text-white shadow-xs'
+                          : 'bg-[#EDE7FF] text-[#131642] border border-[#C4B5FD]'
                       }`}
                     >
                       <div className="flex items-center gap-2 text-[10px] opacity-75 mb-0.5">
@@ -294,8 +294,8 @@ export function OrderLocationChat({
                       </div>
 
                       {msg.paymentReference && (
-                        <div className="mt-1 mb-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/95 text-[#0B2545] border border-cyan-300 font-mono text-[11px] font-semibold">
-                          <Receipt className="w-3 h-3 text-teal-700" />
+                        <div className="mt-1 mb-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#F7F4FF]/95 text-[#131642] border border-[#A78BFA] font-mono text-[11px] font-semibold">
+                          <Receipt className="w-3 h-3 text-[#3F6212]" />
                           Ref: {msg.paymentReference}
                         </div>
                       )}
@@ -306,7 +306,7 @@ export function OrderLocationChat({
                         <button
                           type="button"
                           onClick={() => setLightboxPhoto(msg.attachmentPhoto || null)}
-                          className="mt-2 block rounded-lg overflow-hidden border border-sky-200 bg-white hover:opacity-95 transition-opacity"
+                          className="mt-2 block rounded-lg overflow-hidden border border-[#C4B5FD] bg-[#F7F4FF] hover:opacity-95 transition-opacity"
                         >
                           <img
                             src={msg.attachmentPhoto}
@@ -325,24 +325,24 @@ export function OrderLocationChat({
 
           <form
             onSubmit={handleSend}
-            className="p-3 border-t border-sky-100 bg-sky-50/40 space-y-2"
+            className="p-3 border-t border-[#D6CCFF] bg-[#EDE7FF]/40 space-y-2"
           >
             {!isAdmin && (
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 min-w-[160px]">
-                  <Receipt className="w-3.5 h-3.5 text-sky-600 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Receipt className="w-3.5 h-3.5 text-[#3730A3] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={paymentRefDraft}
                     onChange={(e) => setPaymentRefDraft(e.target.value)}
                     maxLength={BLUEPRINT_LIMITS.PAYMENT_REF_MAX}
                     placeholder="Nro. de referencia del pago (opcional)"
-                    className="w-full pl-8 pr-2.5 py-1.5 text-xs font-mono bg-white border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs font-mono bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                   />
                 </div>
 
-                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-50 transition-colors shrink-0">
-                  <Camera className="w-3.5 h-3.5 text-sky-700" />
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF] transition-colors shrink-0">
+                  <Camera className="w-3.5 h-3.5 text-[#2D3282]" />
                   <span>{captureDraft ? 'Cambiar capture' : 'Subir capture'}</span>
                   <input
                     type="file"
@@ -359,20 +359,20 @@ export function OrderLocationChat({
             )}
 
             {captureDraft && (
-              <div className="flex items-center gap-2.5 bg-white border border-cyan-200 rounded-lg p-2">
-                <div className="w-12 h-12 rounded border border-sky-200 overflow-hidden bg-sky-50 shrink-0 flex items-center justify-center">
+              <div className="flex items-center gap-2.5 bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg p-2">
+                <div className="w-12 h-12 rounded border border-[#C4B5FD] overflow-hidden bg-[#EDE7FF] shrink-0 flex items-center justify-center">
                   <img
                     src={captureDraft}
                     alt="Capture listo para enviar"
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <div className="flex-1 min-w-0 text-[11px] text-slate-700">
-                  <p className="font-semibold text-teal-800 flex items-center gap-1">
+                <div className="flex-1 min-w-0 text-[11px] text-[#2E2D59]">
+                  <p className="font-semibold text-[#365314] flex items-center gap-1">
                     <ImageIcon className="w-3 h-3" />
                     Capture listo para enviar
                   </p>
-                  <p className="text-slate-500">Presioná Enviar para adjuntarlo en el chat.</p>
+                  <p className="text-[#5B5988]">Presioná Enviar para adjuntarlo en el chat.</p>
                 </div>
                 <button
                   type="button"
@@ -401,7 +401,7 @@ export function OrderLocationChat({
                     ? 'Escribí al cliente (ej. envío asignado en $2, pago verificado)...'
                     : 'Describí dónde estás ubicado o agregá una nota del pago...')
                 }
-                className="flex-1 px-3 py-2 text-xs bg-white border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                className="flex-1 px-3 py-2 text-xs bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
               />
               <button
                 type="submit"
@@ -419,20 +419,20 @@ export function OrderLocationChat({
 
       {lightboxPhoto && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B2545]/75 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#131642]/75 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           onClick={() => setLightboxPhoto(null)}
         >
           <div
-            className="relative max-w-lg w-full bg-white rounded-2xl p-3 shadow-2xl border border-sky-100"
+            className="relative max-w-lg w-full bg-[#F7F4FF] rounded-2xl p-3 shadow-2xl border border-[#D6CCFF]"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setLightboxPhoto(null)}
               aria-label="Cerrar vista previa"
-              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#0B2545] text-white flex items-center justify-center hover:bg-sky-800"
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#131642] text-white flex items-center justify-center hover:bg-[#131642]"
             >
               <X className="w-4 h-4" />
             </button>

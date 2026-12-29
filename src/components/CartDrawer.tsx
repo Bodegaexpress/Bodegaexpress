@@ -452,26 +452,26 @@ export function CartDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-end bg-[#0B2545]/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-end bg-[#131642]/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Carrito de compras"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md bg-white h-[92dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col shadow-2xl border-t sm:border-t-0 sm:border-l border-sky-100 overflow-hidden animate-bx-enter"
+        className="w-full sm:max-w-md bg-[#F7F4FF] h-[92dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col shadow-2xl border-t sm:border-t-0 sm:border-l border-[#D6CCFF] overflow-hidden animate-bx-enter"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="hidden sm:block h-1 w-full bx-gradient-brand" aria-hidden="true" />
-        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-sky-50/40" aria-hidden="true">
-          <span className="w-10 h-1.5 rounded-full bg-sky-200" />
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#EDE7FF]/40" aria-hidden="true">
+          <span className="w-10 h-1.5 rounded-full bg-[#C9BDFF]" />
         </div>
         {/* Drawer Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-sky-100 bg-sky-50/40 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#D6CCFF] bg-[#EDE7FF]/40 flex items-center justify-between">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#0B2545]">Tu carrito</h2>
+            <h2 className="font-display text-lg font-bold text-[#131642]">Tu carrito</h2>
             {store && (
-              <p className="text-xs text-sky-700 font-medium mt-0.5">
+              <p className="text-xs text-[#2D3282] font-medium mt-0.5">
                 {store.name} · Precio real de tienda
               </p>
             )}
@@ -479,7 +479,7 @@ export function CartDrawer({
           <button
             onClick={onClose}
             aria-label="Cerrar carrito"
-            className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-sky-100 hover:text-[#0B2545] transition-colors"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-[#5B5988] hover:bg-[#DDD5FF] hover:text-[#131642] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -489,35 +489,35 @@ export function CartDrawer({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6">
           {cart.length === 0 || !store ? (
             <div className="py-16 text-center">
-              <ShoppingCart className="w-10 h-10 text-sky-300 mx-auto mb-3" />
-              <p className="font-display text-base font-semibold text-[#0B2545] mb-1">
+              <ShoppingCart className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
+              <p className="font-display text-base font-semibold text-[#131642] mb-1">
                 Tu carrito está vacío
               </p>
-              <p className="text-sm text-slate-500 max-w-xs mx-auto">
+              <p className="text-sm text-[#5B5988] max-w-xs mx-auto">
                 Elegí una verdulería, bodega o local de comida rápida y sumá productos al precio exacto del local.
               </p>
             </div>
           ) : (
             <>
               {/* Line Items */}
-              <div className="divide-y divide-sky-50 border-b border-sky-100 pb-4">
+              <div className="divide-y divide-[#E3DBFF] border-b border-[#D6CCFF] pb-4">
                 {cart.map(({ product, quantity }) => (
                   <div key={product.id} className="py-3 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#0B2545] truncate">
+                      <p className="text-sm font-medium text-[#131642] truncate">
                         {product.name}
                       </p>
-                      <p className="text-xs text-slate-500 font-mono tabular-nums">
+                      <p className="text-xs text-[#5B5988] font-mono tabular-nums">
                         {formatMoney(product.price)} · {product.unit}
                       </p>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
-                      <div className="inline-flex items-center border border-sky-200 rounded-lg bg-sky-50">
+                      <div className="inline-flex items-center border border-[#C4B5FD] rounded-lg bg-[#EDE7FF]">
                         <button
                           type="button"
                           onClick={() => onUpdateQty(product.id, -1)}
                           aria-label={`Restar ${product.name}`}
-                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-l-lg"
+                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-l-lg"
                         >
                           {quantity === 1 ? (
                             <Trash2 className="w-3.5 h-3.5 text-red-600" />
@@ -525,19 +525,19 @@ export function CartDrawer({
                             <Minus className="w-3.5 h-3.5" />
                           )}
                         </button>
-                        <span className="w-6 text-center text-xs font-mono font-semibold text-[#0B2545] tabular-nums">
+                        <span className="w-6 text-center text-xs font-mono font-semibold text-[#131642] tabular-nums">
                           {quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => onUpdateQty(product.id, 1)}
                           aria-label={`Sumar ${product.name}`}
-                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#0B2545] hover:bg-white rounded-r-lg"
+                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-r-lg"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <span className="text-sm font-mono font-semibold text-[#0B2545] tabular-nums w-16 text-right">
+                      <span className="text-sm font-mono font-semibold text-[#131642] tabular-nums w-16 text-right">
                         {formatMoney(product.price * quantity)}
                       </span>
                     </div>
@@ -546,30 +546,30 @@ export function CartDrawer({
               </div>
 
               {/* Price Transparency Breakdown */}
-              <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-4 space-y-2.5 text-sm">
-                <div className="flex items-center justify-between text-slate-600">
+              <div className="bg-[#EDE7FF]/70 border border-[#C4B5FD]/80 rounded-xl p-4 space-y-2.5 text-sm">
+                <div className="flex items-center justify-between text-[#43426F]">
                   <span>Productos (100% para el comercio)</span>
-                  <span className="font-mono tabular-nums text-[#0B2545]">
+                  <span className="font-mono tabular-nums text-[#131642]">
                     {formatMoney(itemsSubtotal)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-600">
+                <div className="flex items-center justify-between text-[#43426F]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Bike className="w-3.5 h-3.5 text-teal-600" />
+                    <Bike className="w-3.5 h-3.5 text-[#4D7C0F]" />
                     Envío en moto según sector
                   </span>
-                  <span className="font-mono text-xs font-semibold text-sky-700">
+                  <span className="font-mono text-xs font-semibold text-[#2D3282]">
                     $1, $2 o $3 (a cotizar)
                   </span>
                 </div>
-                <div className="pt-2.5 border-t border-sky-200 flex items-center justify-between font-semibold text-[#0B2545] text-base">
+                <div className="pt-2.5 border-t border-[#C4B5FD] flex items-center justify-between font-semibold text-[#131642] text-base">
                   <span>Subtotal productos</span>
                   <span className="font-mono tabular-nums">{formatMoney(itemsSubtotal)}</span>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-[#43426F] leading-relaxed">
                   Al enviar tu pedido compartís tu sector o ubicación GPS. El administrador asignará la tarifa exacta ($1, $2 o $3) y podrás escribir referencias en el chat.
                 </p>
-                <p className="text-xs text-teal-700 font-medium pt-0.5 flex items-center gap-1.5">
+                <p className="text-xs text-[#3F6212] font-medium pt-0.5 flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     Ahorrás aprox. {formatMoney(estimatedOtherAppMarkup)} frente a apps que cobran recargo por producto.
@@ -579,11 +579,11 @@ export function CartDrawer({
 
               {/* Checkout Form */}
               {!user ? (
-                <div className="bg-white border border-sky-200 rounded-xl p-5 text-center space-y-3">
-                  <p className="text-sm font-medium text-[#0B2545]">
+                <div className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-xl p-5 text-center space-y-3">
+                  <p className="text-sm font-medium text-[#131642]">
                     Creá tu cuenta o ingresá para enviar tu pedido
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#5B5988]">
                     Ingresá en 1 clic con Google o registrate con tu correo para recibir tu tarifa de envío y chatear en vivo.
                   </p>
                   <button
@@ -626,14 +626,14 @@ export function CartDrawer({
                     <button
                       type="button"
                       onClick={() => onOpenAuth('register')}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-sky-50 border border-sky-200 text-[#0B2545] text-xs font-semibold rounded-lg hover:bg-sky-100 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#EDE7FF] border border-[#C4B5FD] text-[#131642] text-xs font-semibold rounded-lg hover:bg-[#DDD5FF] transition-colors"
                     >
                       Registrarme con correo
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenAuth('login')}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0B2545] text-white text-xs font-semibold rounded-lg hover:bg-sky-900 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#131642] text-white text-xs font-semibold rounded-lg hover:bg-[#131642] transition-colors"
                     >
                       <LogIn className="w-3.5 h-3.5" />
                       Ya tengo cuenta
@@ -650,10 +650,10 @@ export function CartDrawer({
                 <form id="checkout-form" onSubmit={handleSubmit} className="space-y-4">
                   {/* Returning Buyer Saved Summary vs First-Time/Edit Form */}
                   {hasSavedProfile && !editingSavedDetails ? (
-                    <div className="bg-sky-50/80 border border-cyan-200 rounded-xl p-3.5 space-y-2.5">
+                    <div className="bg-[#EDE7FF]/80 border border-[#C4B5FD] rounded-xl p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#0B2545] inline-flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
+                        <span className="text-xs font-bold text-[#131642] inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4 text-[#4D7C0F] shrink-0" />
                           Datos de entrega guardados
                         </span>
                         <button
@@ -662,30 +662,30 @@ export function CartDrawer({
                             userEditedFieldsRef.current = true;
                             setEditingSavedDetails(true);
                           }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-[#0B2545] underline underline-offset-2 py-1"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#2D3282] hover:text-[#131642] underline underline-offset-2 py-1"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           Cambiar datos
                         </button>
                       </div>
 
-                      <div className="bg-white border border-sky-100 rounded-lg p-3 space-y-1.5 text-xs text-slate-700">
-                        <p className="flex items-center gap-2 font-semibold text-[#0B2545]">
-                          <UserIcon className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                      <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-lg p-3 space-y-1.5 text-xs text-[#2E2D59]">
+                        <p className="flex items-center gap-2 font-semibold text-[#131642]">
+                          <UserIcon className="w-3.5 h-3.5 text-[#3730A3] shrink-0" />
                           <span className="truncate">{customerName}</span>
                         </p>
                         <p className="flex items-center gap-2">
-                          <Phone className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                          <Phone className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0" />
                           <span className="font-mono">{customerPhone}</span>
                         </p>
                         <p className="flex items-start gap-2">
-                          <MapPin className="w-3.5 h-3.5 text-cyan-600 shrink-0 mt-0.5" />
+                          <MapPin className="w-3.5 h-3.5 text-[#4D7C0F] shrink-0 mt-0.5" />
                           <span>
-                            <strong className="text-[#0B2545]">{customerSector}</strong> — {customerAddress}
+                            <strong className="text-[#131642]">{customerSector}</strong> — {customerAddress}
                           </span>
                         </p>
                         {customerCoords && (
-                          <p className="flex items-center gap-2 text-[11px] text-teal-700 font-medium">
+                          <p className="flex items-center gap-2 text-[11px] text-[#3F6212] font-medium">
                             <LocateFixed className="w-3.5 h-3.5 shrink-0" />
                             <span>Ubicación GPS guardada ({customerCoords})</span>
                           </p>
@@ -693,11 +693,11 @@ export function CartDrawer({
                       </div>
 
                       {latestQuotedFeeForSector !== null ? (
-                        <p className="text-[11px] text-teal-800 font-medium">
+                        <p className="text-[11px] text-[#365314] font-medium">
                           Tarifa habitual en tu sector: <strong className="font-mono">{formatMoney(latestQuotedFeeForSector)}</strong> (el administrador la confirma al recibir).
                         </p>
                       ) : (
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-[#5B5988]">
                           Solo elegí tu método de pago abajo y enviá tu pedido en segundos.
                         </p>
                       )}
@@ -705,8 +705,8 @@ export function CartDrawer({
                   ) : (
                     <div className="space-y-3.5">
                       {hasSavedProfile && editingSavedDetails && (
-                        <div className="flex items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-xs">
-                          <span className="font-semibold text-[#0B2545]">Editando tus datos guardados</span>
+                        <div className="flex items-center justify-between gap-2 bg-[#EDE7FF] border border-[#C4B5FD] rounded-lg px-3 py-2 text-xs">
+                          <span className="font-semibold text-[#131642]">Editando tus datos guardados</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -736,7 +736,7 @@ export function CartDrawer({
                               userEditedFieldsRef.current = false;
                               setEditingSavedDetails(false);
                             }}
-                            className="font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2"
+                            className="font-semibold text-[#3F6212] hover:text-[#131642] underline underline-offset-2"
                           >
                             Guardar y ocultar
                           </button>
@@ -744,7 +744,7 @@ export function CartDrawer({
                       )}
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                           Tu nombre
                         </label>
                         <input
@@ -757,12 +757,12 @@ export function CartDrawer({
                           }}
                           placeholder="Ej. Laura Gómez"
                           maxLength={BLUEPRINT_LIMITS.NAME_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                           Teléfono / WhatsApp (para avisarte cuando llega la moto)
                         </label>
                         <input
@@ -775,12 +775,12 @@ export function CartDrawer({
                           }}
                           placeholder="Ej. +54 9 11 5555 1234"
                           maxLength={BLUEPRINT_LIMITS.PHONE_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                           Sector o zona (para asignar envío de $1, $2 o $3)
                         </label>
                         <input
@@ -793,12 +793,12 @@ export function CartDrawer({
                           }}
                           placeholder="Ej. Sector Centro / Urb. Las Acacias / Zona Norte"
                           maxLength={BLUEPRINT_LIMITS.SECTOR_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                           Dirección exacta y piso/casa
                         </label>
                         <input
@@ -811,15 +811,15 @@ export function CartDrawer({
                           }}
                           placeholder="Ej. Calle Lavalle 340, Casa 4"
                           maxLength={BLUEPRINT_LIMITS.ADDRESS_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                         />
                       </div>
 
                       {/* Share GPS Location */}
-                      <div className="bg-sky-50/70 border border-sky-200 rounded-lg p-3 space-y-2">
+                      <div className="bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-lg p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-[#0B2545] flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-sky-600" />
+                          <span className="text-xs font-medium text-[#131642] flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#3730A3]" />
                             Ubicación GPS (opcional)
                           </span>
                           {customerCoords && (
@@ -830,7 +830,7 @@ export function CartDrawer({
                                 setCustomerCoords('');
                                 setGpsStatus('');
                               }}
-                              className="text-[11px] text-slate-500 hover:text-[#0B2545] underline"
+                              className="text-[11px] text-[#5B5988] hover:text-[#131642] underline"
                             >
                               Quitar GPS
                             </button>
@@ -844,9 +844,9 @@ export function CartDrawer({
                             handleShareGps();
                           }}
                           disabled={locatingGps}
-                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-white border border-sky-200 text-[#0B2545] rounded-lg hover:bg-sky-100/70 transition-colors disabled:opacity-60"
+                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#DDD5FF]/70 transition-colors disabled:opacity-60"
                         >
-                          <LocateFixed className="w-3.5 h-3.5 text-cyan-600" />
+                          <LocateFixed className="w-3.5 h-3.5 text-[#4D7C0F]" />
                           {locatingGps
                             ? 'Obteniendo ubicación...'
                             : customerCoords
@@ -855,16 +855,16 @@ export function CartDrawer({
                         </button>
 
                         {gpsStatus && (
-                          <p className="text-[11px] text-teal-800">{gpsStatus}</p>
+                          <p className="text-[11px] text-[#365314]">{gpsStatus}</p>
                         )}
                       </div>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    <label className="block text-xs font-medium text-[#2E2D59] mb-1.5">
                       <span className="inline-flex items-center gap-1.5">
-                        <Wallet className="w-3.5 h-3.5 text-sky-600" />
+                        <Wallet className="w-3.5 h-3.5 text-[#3730A3]" />
                         Método de pago único (productos + envío a una misma cuenta)
                       </span>
                     </label>
@@ -885,7 +885,7 @@ export function CartDrawer({
                           className={`px-3 py-2.5 sm:py-2 text-xs font-semibold rounded-lg border transition-all min-h-[40px] sm:min-h-0 ${
                             paymentMethod === method
                               ? 'bx-gradient-brand text-white border-transparent shadow-xs'
-                              : 'bg-white text-slate-700 border-sky-200 hover:bg-sky-50'
+                              : 'bg-[#F7F4FF] text-[#2E2D59] border-[#C4B5FD] hover:bg-[#EDE7FF]'
                           }`}
                         >
                           {PAYMENT_METHOD_LABELS[method]}
@@ -894,31 +894,31 @@ export function CartDrawer({
                     </div>
 
                     {operatorConfig && (
-                      <div className="mt-2.5 bg-sky-50/70 border border-sky-200 rounded-lg p-3 text-xs text-slate-700 space-y-1">
+                      <div className="mt-2.5 bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-lg p-3 text-xs text-[#2E2D59] space-y-1">
                         {paymentMethod === 'pago_movil' && operatorConfig.pagoMovil && (
                           <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#0B2545]">Pago Móvil:</strong> {operatorConfig.pagoMovil}
+                            <strong className="text-[#131642]">Pago Móvil:</strong> {operatorConfig.pagoMovil}
                           </p>
                         )}
                         {paymentMethod === 'transferencia' && operatorConfig.transferencia && (
                           <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#0B2545]">Transferencia:</strong> {operatorConfig.transferencia}
+                            <strong className="text-[#131642]">Transferencia:</strong> {operatorConfig.transferencia}
                           </p>
                         )}
                         {paymentMethod === 'zelle' && operatorConfig.zelle && (
                           <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#0B2545]">Zelle:</strong> {operatorConfig.zelle}
+                            <strong className="text-[#131642]">Zelle:</strong> {operatorConfig.zelle}
                           </p>
                         )}
                         {paymentMethod === 'binance' && operatorConfig.binance && (
                           <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#0B2545]">Binance:</strong> {operatorConfig.binance}
+                            <strong className="text-[#131642]">Binance:</strong> {operatorConfig.binance}
                           </p>
                         )}
                         {paymentMethod === 'efectivo' && (
                           <p>Pagás el total completo en efectivo al recibir el pedido.</p>
                         )}
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-[#5B5988]">
                           Apenas el administrador sume tu tarifa de envío ($1 a $3), pagarás el total completo a una sola cuenta.
                         </p>
                         {operatorConfig.adminWhatsapp && (
@@ -926,7 +926,7 @@ export function CartDrawer({
                             href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 pt-1 text-[11px] font-semibold text-teal-700 hover:text-sky-800 underline underline-offset-2"
+                            className="inline-flex items-center gap-1.5 pt-1 text-[11px] font-semibold text-[#3F6212] hover:text-[#1E225B] underline underline-offset-2"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                             Acordar envío por WhatsApp ({operatorConfig.adminWhatsapp})
@@ -942,16 +942,16 @@ export function CartDrawer({
                     <button
                       type="button"
                       onClick={() => setShowOptionalNotes(true)}
-                      className="text-xs font-medium text-sky-700 hover:text-[#0B2545] underline underline-offset-2"
+                      className="text-xs font-medium text-[#2D3282] hover:text-[#131642] underline underline-offset-2"
                     >
                       + Agregar nota para la tienda o indicación extra (opcional)
                     </button>
                   ) : (
                     <div className="space-y-3">
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                           <span className="inline-flex items-center gap-1">
-                            <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                            <MessageSquare className="w-3.5 h-3.5 text-[#3730A3]" />
                             Describí dónde estás ubicado para el chat (opcional)
                           </span>
                         </label>
@@ -961,12 +961,12 @@ export function CartDrawer({
                           onChange={(e) => setInitialChatMessage(e.target.value)}
                           placeholder="Ej. Portón marrón frente a la escuela, a dos cuadras de la avenida..."
                           maxLength={BLUEPRINT_LIMITS.MESSAGE_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282] resize-none"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-xs font-medium text-[#2E2D59] mb-1">
                           Notas para la tienda (opcional)
                         </label>
                         <textarea
@@ -975,7 +975,7 @@ export function CartDrawer({
                           onChange={(e) => setCustomerNotes(e.target.value)}
                           placeholder="Ej. Paltas maduras para hoy, sin cebolla..."
                           maxLength={BLUEPRINT_LIMITS.NOTES_MAX}
-                          className="w-full px-3 py-2 text-sm border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-sky-600 resize-none"
+                          className="w-full px-3 py-2 text-sm border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282] resize-none"
                         />
                       </div>
                     </div>
@@ -994,17 +994,17 @@ export function CartDrawer({
 
         {/* Drawer Footer */}
         {cart.length > 0 && store && user && user.emailVerified && (
-          <div className="p-5 border-t border-sky-100 bg-white">
+          <div className="p-5 border-t border-[#D6CCFF] bg-[#F7F4FF]">
             <button
               type="submit"
               form="checkout-form"
               disabled={submitting}
-              className="w-full py-3 px-4 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg shadow-sm shadow-sky-900/15 transition-all disabled:opacity-60 flex items-center justify-between gap-2"
+              className="w-full py-3 px-4 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg shadow-sm shadow-[#131642]/15 transition-all disabled:opacity-60 flex items-center justify-between gap-2"
             >
               <span className="truncate">
                 {submitting ? 'Enviando pedido...' : 'Enviar pedido y pedir tarifa'}
               </span>
-              <span className="font-mono tabular-nums text-cyan-100 shrink-0">
+              <span className="font-mono tabular-nums text-[#C6FF00] shrink-0">
                 {formatMoney(itemsSubtotal)} + envío
               </span>
             </button>

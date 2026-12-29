@@ -25,8 +25,8 @@ export default defineConfig(() => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          theme_color: '#0369a1',
-          background_color: '#F4F9FD',
+          theme_color: '#131642',
+          background_color: '#E8E1FF',
           categories: ['shopping', 'food', 'lifestyle'],
           icons: [
             {

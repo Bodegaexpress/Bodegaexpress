@@ -4,22 +4,45 @@
   --font-display: "Bricolage Grotesque", system-ui, sans-serif;
   --font-sans: "Manrope", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* 60-30-10 Palette: Lavanda eléctrico · Índigo de noche · Verde voltio */
+  --color-lavender-canvas: #e8e1ff;
+  --color-lavender-surface: #f7f4ff;
+  --color-lavender-soft: #ede7ff;
+  --color-lavender-border: #c9bdff;
+  --color-indigo-night: #131642;
+  --color-indigo-deep: #1b1f54;
+  --color-indigo-royal: #2d3282;
+  --color-volt: #c6ff00;
+  --color-volt-hover: #d7ff47;
+  --color-volt-ink: #3f6212;
 }
 
 @layer base {
   :root {
-    --bx-blue-deep: #0b3b75;
-    --bx-blue-primary: #0369a1;
-    --bx-turquoise: #06b6d4;
-    --bx-teal: #0d9488;
-    --bx-surface-ice: #f4f9fd;
+    --bx-lavender-canvas: #e8e1ff;
+    --bx-lavender-surface: #f7f4ff;
+    --bx-lavender-soft: #ede7ff;
+    --bx-lavender-border: #c9bdff;
+    --bx-indigo-night: #131642;
+    --bx-indigo-deep: #1b1f54;
+    --bx-indigo-royal: #2d3282;
+    --bx-indigo-electric: #4635c4;
+    --bx-volt: #c6ff00;
+    --bx-volt-ink: #3f6212;
   }
 
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: var(--bx-surface-ice);
+    background-color: var(--bx-lavender-canvas);
+    color: var(--bx-indigo-night);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--bx-lavender-canvas);
+    color: var(--bx-indigo-night);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -59,19 +82,27 @@
   animation: bxFadeSlideUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* 60% Lavanda eléctrico ambient canvas */
 .bx-hero-canvas {
   background:
-    radial-gradient(900px 360px at 10% -8%, rgba(6, 182, 212, 0.14), transparent 65%),
-    radial-gradient(700px 320px at 92% 0%, rgba(29, 78, 216, 0.11), transparent 60%),
-    linear-gradient(180deg, #f0f8ff 0%, #f7fbff 45%, #ffffff 100%);
+    radial-gradient(960px 420px at 8% -6%, rgba(139, 92, 246, 0.24), transparent 65%),
+    radial-gradient(760px 360px at 94% 2%, rgba(198, 255, 0, 0.10), transparent 58%),
+    radial-gradient(840px 520px at 50% 60%, rgba(167, 139, 250, 0.18), transparent 70%),
+    linear-gradient(180deg, #e4dbff 0%, #ede7ff 50%, #e1d8ff 100%);
 }
 
+/* 30% Índigo de noche structural brand gradient */
 .bx-gradient-brand {
-  background: linear-gradient(135deg, #0f4c97 0%, #0284c7 52%, #0d9488 100%);
+  background: linear-gradient(135deg, #131642 0%, #23276b 58%, #4332b8 100%);
 }
 
 .bx-gradient-brand-hover:hover {
-  background: linear-gradient(135deg, #0b3b75 0%, #0369a1 52%, #0f766e 100%);
+  background: linear-gradient(135deg, #0d1033 0%, #1b1f59 58%, #3728a3 100%);
+}
+
+/* 10% Verde voltio reflection highlight bar & button */
+.bx-volt-strip {
+  background: linear-gradient(90deg, #c6ff00 0%, #9ef01a 55%, #c6ff00 100%);
 }
 
 .bx-card-dynamic {
@@ -83,7 +114,9 @@
 @media (hover: hover) {
   .bx-card-dynamic:hover {
     transform: translateY(-3px);
-    box-shadow: 0 14px 30px -12px rgba(3, 105, 161, 0.18), 0 4px 12px -4px rgba(6, 182, 212, 0.12);
+    box-shadow:
+      0 14px 30px -12px rgba(19, 22, 66, 0.26),
+      0 4px 12px -4px rgba(124, 58, 237, 0.18);
   }
 }
 

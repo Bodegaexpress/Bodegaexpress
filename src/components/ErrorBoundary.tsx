@@ -45,14 +45,14 @@ export class ErrorBoundary extends React.Component<
 
       return (
         <div className="min-h-screen bx-hero-canvas flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white border border-sky-100 rounded-2xl p-8 shadow-xl shadow-sky-900/10">
+          <div className="max-w-lg w-full bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-8 shadow-xl shadow-[#131642]/10">
             <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-700 mb-5">
               <AlertTriangle className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-bold text-[#0B2545] mb-2">
+            <h2 className="text-xl font-bold text-[#131642] mb-2">
               No pudimos completar esta operación
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed mb-6">
+            <p className="text-sm text-[#43426F] leading-relaxed mb-6">
               {friendlyDetail}
             </p>
             <button
