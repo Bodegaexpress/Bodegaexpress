@@ -23,6 +23,7 @@ import {
 import { compressImageFileToDataUrl } from '../lib/imageUpload';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
+import { formatOrderItemQty } from '../lib/weightPricing';
 import {
   BLUEPRINT_LIMITS,
   formatMoney,
@@ -517,8 +518,13 @@ export function CustomerOrdersView({
                           className="flex items-center justify-between text-sm text-[#2E2D59]"
                         >
                           <span>
-                            <strong className="font-mono text-[#131642]">{item.quantity}x</strong>{' '}
-                            {item.name} <span className="text-slate-400">({item.unit})</span>
+                            <strong className="font-mono text-[#131642]">
+                              {formatOrderItemQty(item.quantity, item.unit)}
+                            </strong>{' '}
+                            {item.name}{' '}
+                            {!Number.isInteger(item.quantity) ? null : (
+                              <span className="text-slate-400">({item.unit})</span>
+                            )}
                           </span>
                           <span className="font-mono tabular-nums text-[#131642]">
                             {formatMoney(item.price * item.quantity)}

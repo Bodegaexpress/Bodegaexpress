@@ -1,5 +1,6 @@
 import type { Order } from '../types';
 import { formatMoney, PAYMENT_METHOD_LABELS } from '../types';
+import { formatOrderItemQty } from './weightPricing';
 
 export function playOrderAlertChime(variant: 'new_order' | 'ready_pickup' = 'new_order'): void {
   if (typeof window === 'undefined') return;
@@ -58,7 +59,11 @@ export function triggerBrowserNotification(title: string, body: string): void {
 export function buildWhatsAppMerchantUrl(phone: string, order: Order): string {
   const digits = phone.replace(/[^\d]/g, '');
   const itemsList = order.items
-    .map((item) => `• ${item.quantity}x ${item.name} (${item.unit}) — ${formatMoney(item.price * item.quantity)}`)
+    .map((item) => {
+      const qtyLabel = formatOrderItemQty(item.quantity, item.unit);
+      const unitHint = Number.isInteger(item.quantity) ? ` (${item.unit})` : '';
+      return `• ${qtyLabel} ${item.name}${unitHint} — ${formatMoney(item.price * item.quantity)}`;
+    })
     .join('\n');
 
   const paymentLabel = PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod;

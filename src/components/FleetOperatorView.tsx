@@ -28,6 +28,7 @@ import {
   Phone,
   Plus,
   Receipt,
+  Scale,
   ShieldAlert,
   Sparkles,
   Store as StoreIcon,
@@ -46,6 +47,12 @@ import {
   requestBrowserNotificationPermission,
 } from '../lib/notifications';
 import { seedStarterStores } from '../lib/seedStarterData';
+import {
+  calculateLinePrice,
+  formatOrderItemQty,
+  isSoldByWeight,
+  WEIGHT_PREVIEW_PRESETS,
+} from '../lib/weightPricing';
 import {
   BLUEPRINT_LIMITS,
   formatMoney,
@@ -1119,7 +1126,9 @@ export function FleetOperatorView({
                             className="flex justify-between text-xs text-[#2E2D59]"
                           >
                             <span>
-                              <strong className="font-mono">{item.quantity}x</strong> {item.name} ({item.unit})
+                              <strong className="font-mono">{formatOrderItemQty(item.quantity, item.unit)}</strong>{' '}
+                              {item.name}
+                              {Number.isInteger(item.quantity) ? ` (${item.unit})` : ''}
                             </span>
                             <span className="font-mono tabular-nums">
                               {formatMoney(item.price * item.quantity)}
@@ -1763,22 +1772,47 @@ export function FleetOperatorView({
                                 className="w-full px-2.5 py-1.5 text-xs bg-[#F7F4FF] border border-[#C9BDFF] rounded-md"
                               />
                               <div className="grid grid-cols-2 gap-2">
-                                <input
-                                  type="text"
-                                  value={draft.unit}
-                                  onChange={(e) =>
-                                    setBatchDrafts((prev) =>
-                                      prev.map((item) =>
-                                        item.tempId === draft.tempId
-                                          ? { ...item, unit: e.target.value }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                  placeholder="1 porción"
-                                  maxLength={BLUEPRINT_LIMITS.UNIT_MAX}
-                                  className="px-2.5 py-1.5 text-xs bg-[#F7F4FF] border border-[#C9BDFF] rounded-md"
-                                />
+                                <div className="flex gap-1">
+                                  <input
+                                    type="text"
+                                    value={draft.unit}
+                                    onChange={(e) =>
+                                      setBatchDrafts((prev) =>
+                                        prev.map((item) =>
+                                          item.tempId === draft.tempId
+                                            ? { ...item, unit: e.target.value }
+                                            : item,
+                                        ),
+                                      )
+                                    }
+                                    placeholder="kg o unidad"
+                                    maxLength={BLUEPRINT_LIMITS.UNIT_MAX}
+                                    className="w-full min-w-0 px-2.5 py-1.5 text-xs bg-[#F7F4FF] border border-[#C9BDFF] rounded-md"
+                                  />
+                                  <button
+                                    type="button"
+                                    title="Marcar venta por kilo"
+                                    onClick={() =>
+                                      setBatchDrafts((prev) =>
+                                        prev.map((item) =>
+                                          item.tempId === draft.tempId
+                                            ? { ...item, unit: 'kg' }
+                                            : item,
+                                        ),
+                                      )
+                                    }
+                                    className={`px-2 py-1 text-[10px] font-bold rounded-md border shrink-0 ${
+                                      isSoldByWeight(
+                                        { unit: draft.unit, category: draft.category },
+                                        selectedStore.category,
+                                      )
+                                        ? 'bg-[#131642] text-[#C6FF00] border-[#131642]'
+                                        : 'bg-[#EDE7FF] text-[#2D3282] border-[#C4B5FD]'
+                                    }`}
+                                  >
+                                    kg
+                                  </button>
+                                </div>
                                 <input
                                   type="number"
                                   step="0.01"
@@ -1897,7 +1931,7 @@ export function FleetOperatorView({
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-[11px] font-medium text-[#43426F] mb-1">
-                          Precio ($)
+                          Precio {isSoldByWeight({ unit: prodUnit, category: prodCategory }, selectedStore.category) ? 'por kilo ($)' : '($)'}
                         </label>
                         <input
                           type="number"
@@ -1906,10 +1940,58 @@ export function FleetOperatorView({
                           required
                           value={prodPrice}
                           onChange={(e) => setProdPrice(e.target.value)}
-                          placeholder="2.50"
+                          placeholder="3.50"
                           className="w-full px-3 py-2 text-sm font-mono border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25"
                         />
                       </div>
+                    </div>
+
+                    {/* Quick Per-Kilo Toggle + Live Auto-Calculated Price Table */}
+                    <div className="bg-[#EDE7FF]/65 border border-[#C4B5FD] rounded-xl p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProdUnit(
+                              isSoldByWeight({ unit: prodUnit, category: prodCategory }, selectedStore.category)
+                                ? 'unidad'
+                                : 'kg',
+                            )
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                            isSoldByWeight({ unit: prodUnit, category: prodCategory }, selectedStore.category)
+                              ? 'bg-[#131642] text-[#C6FF00] border-[#131642]'
+                              : 'bg-[#F7F4FF] text-[#131642] border-[#A78BFA] hover:bg-[#DDD5FF]'
+                          }`}
+                        >
+                          <Scale className="w-3.5 h-3.5" />
+                          {isSoldByWeight({ unit: prodUnit, category: prodCategory }, selectedStore.category)
+                            ? 'Venta por kilo activada (¼, ½, 1 kg, 2 kg, 5 kg...)'
+                            : 'Activar venta por kilo (ideal verdulería)'}
+                        </button>
+                        <span className="text-[11px] text-[#43426F]">
+                          Cargás el artículo una sola vez y el cliente elige el peso.
+                        </span>
+                      </div>
+
+                      {isSoldByWeight({ unit: prodUnit, category: prodCategory }, selectedStore.category) &&
+                        Number(prodPrice) > 0 && (
+                          <div className="grid grid-cols-3 sm:grid-cols-7 gap-1.5 pt-1">
+                            {WEIGHT_PREVIEW_PRESETS.map((preset) => (
+                              <div
+                                key={preset.kg}
+                                className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg px-2 py-1.5 text-center"
+                              >
+                                <span className="block text-[10px] font-semibold text-[#43426F]">
+                                  {preset.label}
+                                </span>
+                                <span className="block font-mono text-[11px] font-bold text-[#131642] tabular-nums">
+                                  {formatMoney(calculateLinePrice(Number(prodPrice), preset.kg))}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                     </div>
 
                     {/* Photo upload & preview row */}
@@ -2037,9 +2119,21 @@ export function FleetOperatorView({
                               <td className="py-3 px-4 text-xs text-[#5B5988]">
                                 {PRODUCT_CATEGORY_LABELS[prod.category]}
                               </td>
-                              <td className="py-3 px-4 text-xs text-[#43426F]">{prod.unit}</td>
+                              <td className="py-3 px-4 text-xs text-[#43426F]">
+                                {isSoldByWeight(prod, selectedStore.category) ? (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-[#2D3282]">
+                                    <Scale className="w-3 h-3 text-[#4D7C0F]" />
+                                    Por kilo
+                                  </span>
+                                ) : (
+                                  prod.unit
+                                )}
+                              </td>
                               <td className="py-3 px-4 text-right font-mono tabular-nums text-[#131642]">
                                 {formatMoney(prod.price)}
+                                {isSoldByWeight(prod, selectedStore.category) && (
+                                  <span className="text-[10px] font-sans text-[#5B5988]"> / kg</span>
+                                )}
                               </td>
                               <td className="py-3 px-4 text-right">
                                 <button

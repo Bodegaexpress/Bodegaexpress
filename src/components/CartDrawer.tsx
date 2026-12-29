@@ -15,6 +15,7 @@ import {
   Minus,
   Phone,
   Plus,
+  Scale,
   ShoppingCart,
   Trash2,
   User as UserIcon,
@@ -45,8 +46,15 @@ import {
   type PaymentMethod,
   type Store,
 } from '../types';
+import {
+  calculateLinePrice,
+  formatWeightKg,
+  isSoldByWeight,
+  WEIGHT_STEP_KG,
+} from '../lib/weightPricing';
 import { type AuthModalMode } from './AuthModal';
 import { EmailVerificationNotice } from './EmailVerificationNotice';
+import { WeightPickerModal } from './WeightPickerModal';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -60,6 +68,7 @@ interface CartDrawerProps {
   onSignInGoogle: () => Promise<void>;
   onRefreshVerification: () => Promise<void>;
   onUpdateQty: (productId: string, delta: number) => void;
+  onSetCartQty: (product: CartItem['product'], qty: number) => void;
   onClearCart: () => void;
   onOrderSuccess: (orderCode: string) => void;
   profileRefreshKey?: number;
@@ -79,10 +88,12 @@ export function CartDrawer({
   onSignInGoogle,
   onRefreshVerification,
   onUpdateQty,
+  onSetCartQty,
   onClearCart,
   onOrderSuccess,
   profileRefreshKey = 0,
 }: CartDrawerProps) {
+  const [editingWeightItem, setEditingWeightItem] = useState<CartItem | null>(null);
   const [initialDraft] = useState<CheckoutDraft>(() => readCheckoutDraft());
   const [customerName, setCustomerName] = useState(
     initialDraft.customerName || user?.displayName || '',
@@ -463,48 +474,76 @@ export function CartDrawer({
             <>
               {/* Line Items */}
               <div className="divide-y divide-[#E3DBFF] border-b border-[#D6CCFF] pb-4">
-                {cart.map(({ product, quantity }) => (
-                  <div key={product.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#131642] truncate">
-                        {product.name}
-                      </p>
-                      <p className="text-xs text-[#5B5988] font-mono tabular-nums">
-                        {formatMoney(product.price)} · {product.unit}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="inline-flex items-center border border-[#C4B5FD] rounded-lg bg-[#EDE7FF]">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQty(product.id, -1)}
-                          aria-label={`Restar ${product.name}`}
-                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-l-lg"
-                        >
-                          {quantity === 1 ? (
-                            <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                          ) : (
-                            <Minus className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <span className="w-6 text-center text-xs font-mono font-semibold text-[#131642] tabular-nums">
-                          {quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQty(product.id, 1)}
-                          aria-label={`Sumar ${product.name}`}
-                          className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-r-lg"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
+                {cart.map((item) => {
+                  const { product, quantity } = item;
+                  const byWeight = isSoldByWeight(product, store.category);
+                  const step = byWeight ? WEIGHT_STEP_KG : 1;
+                  const willRemove = byWeight ? quantity <= WEIGHT_STEP_KG + 0.001 : quantity <= 1;
+
+                  return (
+                    <div key={product.id} className="py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[#131642] truncate">
+                          {product.name}
+                        </p>
+                        <p className="text-xs text-[#5B5988] font-mono tabular-nums">
+                          {formatMoney(product.price)} {byWeight ? '/ kg' : `· ${product.unit}`}
+                        </p>
+                        {byWeight && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingWeightItem(item)}
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D3282] hover:text-[#3F6212] underline underline-offset-2"
+                          >
+                            <Scale className="w-3 h-3" />
+                            Cambiar peso ({formatWeightKg(quantity)})
+                          </button>
+                        )}
                       </div>
-                      <span className="text-sm font-mono font-semibold text-[#131642] tabular-nums w-16 text-right">
-                        {formatMoney(product.price * quantity)}
-                      </span>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="inline-flex items-center border border-[#C4B5FD] rounded-lg bg-[#EDE7FF]">
+                          <button
+                            type="button"
+                            onClick={() => onUpdateQty(product.id, -step)}
+                            aria-label={`Restar ${product.name}`}
+                            className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-l-lg"
+                          >
+                            {willRemove ? (
+                              <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                            ) : (
+                              <Minus className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          {byWeight ? (
+                            <button
+                              type="button"
+                              onClick={() => setEditingWeightItem(item)}
+                              title="Cambiar peso"
+                              className="min-w-[3.2rem] px-1 text-center text-[11px] font-mono font-bold text-[#131642] tabular-nums hover:text-[#2D3282]"
+                            >
+                              {formatWeightKg(quantity)}
+                            </button>
+                          ) : (
+                            <span className="w-6 text-center text-xs font-mono font-semibold text-[#131642] tabular-nums">
+                              {quantity}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onUpdateQty(product.id, step)}
+                            aria-label={`Sumar ${product.name}`}
+                            className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-r-lg"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <span className="text-sm font-mono font-semibold text-[#131642] tabular-nums w-16 text-right">
+                          {formatMoney(calculateLinePrice(product.price, quantity))}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Price Transparency Breakdown */}
@@ -521,7 +560,7 @@ export function CartDrawer({
                     Envío en moto según sector
                   </span>
                   <span className="font-mono text-xs font-semibold text-[#2D3282]">
-                    $1, $2 o $3 (a cotizar)
+                    $1, $2, $3 o $5 (a cotizar)
                   </span>
                 </div>
                 <div className="pt-2.5 border-t border-[#C4B5FD] flex items-center justify-between font-semibold text-[#131642] text-base">
@@ -529,7 +568,7 @@ export function CartDrawer({
                   <span className="font-mono tabular-nums">{formatMoney(itemsSubtotal)}</span>
                 </div>
                 <p className="text-xs text-[#43426F] leading-relaxed">
-                  Al enviar tu pedido compartís tu sector o ubicación GPS. El administrador asignará la tarifa exacta ($1, $2 o $3) y podrás escribir referencias en el chat.
+                  Al enviar tu pedido compartís tu sector o ubicación GPS. El administrador asignará la tarifa exacta ($1, $2, $3 o $5) y podrás escribir referencias en el chat.
                 </p>
                 <p className="text-xs text-[#3F6212] font-medium pt-0.5 flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -969,6 +1008,17 @@ export function CartDrawer({
           </div>
         )}
       </div>
+
+      <WeightPickerModal
+        product={editingWeightItem?.product || null}
+        store={store}
+        initialQty={editingWeightItem?.quantity || 0}
+        onClose={() => setEditingWeightItem(null)}
+        onConfirm={(prod, qtyKg) => onSetCartQty(prod, qtyKg)}
+        onRemove={() => {
+          if (editingWeightItem) onSetCartQty(editingWeightItem.product, 0);
+        }}
+      />
     </div>
   );
 }

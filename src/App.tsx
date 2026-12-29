@@ -29,6 +29,7 @@ import {
   OperationType,
 } from './lib/firebase';
 import { playOrderAlertChime, triggerBrowserNotification } from './lib/notifications';
+import { roundWeightKg } from './lib/weightPricing';
 import {
   formatMoney,
   type AppView,
@@ -377,7 +378,10 @@ function BarrioMotoApp() {
     () => stores.find((s) => s.id === cartStoreId) || null,
     [stores, cartStoreId],
   );
-  const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const cartCount = cart.reduce(
+    (acc, item) => acc + (Number.isInteger(item.quantity) && item.quantity >= 1 ? item.quantity : 1),
+    0,
+  );
   const cartSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
   const activeAdminOrdersCount = useMemo(
     () => adminOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length,
@@ -420,15 +424,35 @@ function BarrioMotoApp() {
     }
   }, [cartOpen, cart.length]);
 
-  const handleAddToCart = (product: Product) => {
+  const handleAddToCart = (product: Product, qty = 1) => {
+    const cleanQty = roundWeightKg(qty);
+    if (cleanQty <= 0) return;
     setCart((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
       if (existing) {
         return prev.map((i) =>
-          i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i,
+          i.product.id === product.id
+            ? { ...i, product, quantity: roundWeightKg(i.quantity + cleanQty) }
+            : i,
         );
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, quantity: cleanQty }];
+    });
+  };
+
+  const handleSetCartQty = (product: Product, qty: number) => {
+    const cleanQty = roundWeightKg(qty);
+    setCart((prev) => {
+      if (cleanQty <= 0) {
+        return prev.filter((i) => i.product.id !== product.id);
+      }
+      const existing = prev.find((i) => i.product.id === product.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.product.id === product.id ? { ...i, product, quantity: cleanQty } : i,
+        );
+      }
+      return [...prev, { product, quantity: cleanQty }];
     });
   };
 
@@ -436,14 +460,18 @@ function BarrioMotoApp() {
     setCart((prev) =>
       prev
         .map((i) =>
-          i.product.id === productId ? { ...i, quantity: i.quantity + delta } : i,
+          i.product.id === productId
+            ? { ...i, quantity: roundWeightKg(i.quantity + delta) }
+            : i,
         )
-        .filter((i) => i.quantity > 0),
+        .filter((i) => i.quantity > 0.001),
     );
   };
 
-  const handleClearCartAndAdd = (product: Product) => {
-    setCart([{ product, quantity: 1 }]);
+  const handleClearCartAndAdd = (product: Product, qty = 1) => {
+    const cleanQty = roundWeightKg(qty);
+    if (cleanQty <= 0) return;
+    setCart([{ product, quantity: cleanQty }]);
   };
 
   if (showOnboarding) {
@@ -723,6 +751,7 @@ function BarrioMotoApp() {
             selectedStoreId={selectedStoreId}
             onSelectStore={setSelectedStoreId}
             onAddToCart={handleAddToCart}
+            onSetCartQty={handleSetCartQty}
             onUpdateQty={handleUpdateQty}
             onClearCartAndAdd={handleClearCartAndAdd}
             onOpenCart={() => setCartOpen(true)}
@@ -908,6 +937,7 @@ function BarrioMotoApp() {
         onSignInGoogle={handleSignInGoogle}
         onRefreshVerification={handleRefreshVerification}
         onUpdateQty={handleUpdateQty}
+        onSetCartQty={handleSetCartQty}
         onClearCart={() => setCart([])}
         profileRefreshKey={profileRefreshKey}
         onOrderSuccess={(orderCode) => {

@@ -215,7 +215,7 @@ export const ORDER_STATUS_META: Record<
   { label: string; shortLabel: string; toneClass: string }
 > = {
   quoting: {
-    label: 'Esperando tarifa de envío ($1 - $3)',
+    label: 'Esperando tarifa de envío ($1 - $5)',
     shortLabel: 'Por cotizar',
     toneClass: 'text-[#2D3282] bg-[#EDE7FF] border-[#C4B5FD]',
   },

@@ -261,11 +261,28 @@ async function startServer() {
       return;
     }
 
+    const formatQtyLabel = (quantity: number, unit: string): string => {
+      const clean = Math.round(quantity * 1000) / 1000;
+      const normUnit = unit.trim().toLowerCase();
+      const isKg = /^(kg|kg\.|kilo|kilos|1\s*kg\.?|1\s*kilo|por\s*kg|por\s*kilo|\/kg)$/.test(normUnit);
+      if (isKg || !Number.isInteger(clean)) {
+        const whole = Math.floor(clean);
+        const frac = Math.round((clean - whole) * 1000) / 1000;
+        if (Math.abs(frac) < 0.001) return `${whole} kg`;
+        if (Math.abs(frac - 0.25) < 0.005) return whole === 0 ? '¼ kg' : `${whole}¼ kg`;
+        if (Math.abs(frac - 0.5) < 0.005) return whole === 0 ? '½ kg' : `${whole}½ kg`;
+        if (Math.abs(frac - 0.75) < 0.005) return whole === 0 ? '¾ kg' : `${whole}¾ kg`;
+        if (clean < 1) return `${Math.round(clean * 1000)} g`;
+        return `${String(clean).replace('.', ',')} kg`;
+      }
+      return `${clean}x`;
+    };
+
     const safeItems = Array.isArray(body.items)
       ? body.items.slice(0, 40).map((item) => ({
           name: sanitizeText(item?.name, 100),
           unit: sanitizeText(item?.unit, 32),
-          quantity: Math.max(1, Math.min(999, Number(item?.quantity || 1))),
+          quantity: Math.max(0.05, Math.min(999, Number(item?.quantity || 1))),
           price: Math.max(0, Number(item?.price || 0)),
         }))
       : [];
@@ -281,7 +298,7 @@ async function startServer() {
     const itemLinesText = safeItems
       .map(
         (it) =>
-          `- ${it.quantity}x ${it.name}${it.unit ? ` (${it.unit})` : ''}: ${formatMoney(it.price * it.quantity)}`,
+          `- ${formatQtyLabel(it.quantity, it.unit)} ${it.name}${Number.isInteger(it.quantity) && it.unit ? ` (${it.unit})` : ''}: ${formatMoney(it.price * it.quantity)}`,
       )
       .join('\n');
 
@@ -306,7 +323,7 @@ async function startServer() {
       `Subtotal productos: ${formatMoney(itemsSubtotal)}`,
       deliveryFee > 0
         ? `Envío asignado: ${formatMoney(deliveryFee)}`
-        : `Envío: Pendiente por cotizar ($1 - $3)`,
+        : `Envío: Pendiente por cotizar ($1 - $5)`,
       `Total: ${formatMoney(totalAmount)}`,
       appUrl ? `\nAbrir panel Flota Moto: ${appUrl}` : '',
     ]
@@ -318,8 +335,8 @@ async function startServer() {
         (it) => `
         <tr>
           <td style="padding:6px 0;border-bottom:1px solid #e0f2fe;color:#0b2545;">
-            <strong>${it.quantity}x</strong> ${escapeHtml(it.name)}
-            ${it.unit ? `<span style="color:#64748b;">(${escapeHtml(it.unit)})</span>` : ''}
+            <strong>${escapeHtml(formatQtyLabel(it.quantity, it.unit))}</strong> ${escapeHtml(it.name)}
+            ${Number.isInteger(it.quantity) && it.unit ? `<span style="color:#64748b;">(${escapeHtml(it.unit)})</span>` : ''}
           </td>
           <td style="padding:6px 0;border-bottom:1px solid #e0f2fe;text-align:right;font-family:monospace;color:#0b2545;">
             ${escapeHtml(formatMoney(it.price * it.quantity))}
@@ -388,7 +405,7 @@ async function startServer() {
     const telegramItemsText = safeItems
       .map(
         (it) =>
-          `• <b>${it.quantity}x</b> ${escapeHtml(it.name)}${it.unit ? ` (${escapeHtml(it.unit)})` : ''} — ${escapeHtml(formatMoney(it.price * it.quantity))}`,
+          `• <b>${escapeHtml(formatQtyLabel(it.quantity, it.unit))}</b> ${escapeHtml(it.name)}${Number.isInteger(it.quantity) && it.unit ? ` (${escapeHtml(it.unit)})` : ''} — ${escapeHtml(formatMoney(it.price * it.quantity))}`,
       )
       .join('\n');
 

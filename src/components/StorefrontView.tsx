@@ -6,6 +6,7 @@ import {
   MapPin,
   Minus,
   Plus,
+  Scale,
   Search,
   ShoppingCart,
   Store as StoreIcon,
@@ -22,7 +23,14 @@ import {
   type Store,
   type StoreCategory,
 } from '../types';
+import {
+  calculateLinePrice,
+  formatWeightKg,
+  isSoldByWeight,
+  WEIGHT_STEP_KG,
+} from '../lib/weightPricing';
 import { ProductVisual, StoreCoverImage } from './ProductVisual';
+import { WeightPickerModal } from './WeightPickerModal';
 
 interface StorefrontViewProps {
   stores: Store[];
@@ -32,9 +40,10 @@ interface StorefrontViewProps {
   cartStoreId: string | null;
   selectedStoreId: string | null;
   onSelectStore: (storeId: string | null) => void;
-  onAddToCart: (product: Product) => void;
+  onAddToCart: (product: Product, qty?: number) => void;
+  onSetCartQty: (product: Product, qty: number) => void;
   onUpdateQty: (productId: string, delta: number) => void;
-  onClearCartAndAdd: (product: Product) => void;
+  onClearCartAndAdd: (product: Product, qty?: number) => void;
   onOpenCart: () => void;
   onNavigateToFleet: (storeId?: string) => void;
   isAdmin?: boolean;
@@ -57,6 +66,7 @@ export function StorefrontView({
   selectedStoreId,
   onSelectStore,
   onAddToCart,
+  onSetCartQty,
   onUpdateQty,
   onClearCartAndAdd,
   onOpenCart,
@@ -69,6 +79,11 @@ export function StorefrontView({
   const [productSearch, setProductSearch] = useState('');
   const [productCategory, setProductCategory] = useState<'all' | ProductCategory>('all');
   const [pendingSwitchProduct, setPendingSwitchProduct] = useState<Product | null>(null);
+  const [pendingSwitchQty, setPendingSwitchQty] = useState<number>(1);
+  const [weightPickerTarget, setWeightPickerTarget] = useState<{
+    product: Product;
+    store: Store;
+  } | null>(null);
 
   const selectedStore = useMemo(
     () => stores.find((s) => s.id === selectedStoreId) || null,
@@ -149,16 +164,35 @@ export function StorefrontView({
     return cart.find((item) => item.product.id === productId)?.quantity || 0;
   };
 
-  const handleProductAdd = (product: Product) => {
-    if (cartStoreId && cartStoreId !== product.storeId && cart.length > 0) {
-      setPendingSwitchProduct(product);
+  const handleProductAdd = (product: Product, store?: Store | null, forceQty?: number) => {
+    const resolvedStore = store || storesById.get(product.storeId) || null;
+    if (forceQty === undefined && isSoldByWeight(product, resolvedStore?.category) && resolvedStore) {
+      setWeightPickerTarget({ product, store: resolvedStore });
       return;
     }
-    onAddToCart(product);
+    const nextQty = forceQty ?? 1;
+    if (cartStoreId && cartStoreId !== product.storeId && cart.length > 0) {
+      setPendingSwitchProduct(product);
+      setPendingSwitchQty(nextQty);
+      return;
+    }
+    onAddToCart(product, nextQty);
+  };
+
+  const handleWeightConfirm = (product: Product, qtyKg: number) => {
+    if (cartStoreId && cartStoreId !== product.storeId && cart.length > 0) {
+      setPendingSwitchProduct(product);
+      setPendingSwitchQty(qtyKg);
+      return;
+    }
+    onSetCartQty(product, qtyKg);
   };
 
   if (selectedStore) {
-    const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+    const cartCount = cart.reduce(
+      (acc, item) => acc + (Number.isInteger(item.quantity) && item.quantity >= 1 ? item.quantity : 1),
+      0,
+    );
     const cartSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
     const hasCartInThisStore = cartCount > 0 && cartStoreId === selectedStore.id;
 
@@ -271,9 +305,11 @@ export function StorefrontView({
                 Mantener actual
               </button>
               <button
+                type="button"
                 onClick={() => {
-                  onClearCartAndAdd(pendingSwitchProduct);
+                  onClearCartAndAdd(pendingSwitchProduct, pendingSwitchQty);
                   setPendingSwitchProduct(null);
+                  setPendingSwitchQty(1);
                 }}
                 className="px-3 py-1.5 text-xs font-semibold text-white bx-gradient-brand rounded-lg hover:opacity-95"
               >
@@ -343,6 +379,8 @@ export function StorefrontView({
             {storeProducts.map((product) => {
               const qty = getCartQty(product.id);
               const disabled = !product.inStock || !selectedStore.isOpen;
+              const byWeight = isSoldByWeight(product, selectedStore.category);
+              const step = byWeight ? WEIGHT_STEP_KG : 1;
 
               return (
                 <div
@@ -368,7 +406,7 @@ export function StorefrontView({
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-[#5B5988] mb-0.5 sm:mb-1">
                           <span className="text-[#2D3282] font-medium">{PRODUCT_CATEGORY_LABELS[product.category]}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{product.unit}</span>
+                          <span>{byWeight ? 'Por kilo (¼, ½, 1 kg...)' : product.unit}</span>
                           {!product.inStock && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -386,10 +424,13 @@ export function StorefrontView({
                         <div>
                           <span className="font-mono text-base font-bold text-[#131642] tabular-nums block leading-none">
                             {formatMoney(product.price)}
+                            {byWeight && (
+                              <span className="text-[11px] font-sans font-semibold text-[#5B5988]"> / kg</span>
+                            )}
                           </span>
                           {qty > 0 && (
                             <span className="text-[10px] font-mono font-semibold text-[#3F6212] tabular-nums">
-                              Sub: {formatMoney(product.price * qty)}
+                              Sub: {formatMoney(calculateLinePrice(product.price, qty))}
                             </span>
                           )}
                         </div>
@@ -397,18 +438,30 @@ export function StorefrontView({
                         {qty > 0 ? (
                           <div className="inline-flex items-center gap-0.5 border border-[#A78BFA] rounded-lg p-0.5 bg-[#EDE7FF]">
                             <button
-                              onClick={() => onUpdateQty(product.id, -1)}
-                              aria-label={`Quitar una unidad de ${product.name}`}
+                              type="button"
+                              onClick={() => onUpdateQty(product.id, -step)}
+                              aria-label={`Quitar de ${product.name}`}
                               className="w-9 h-9 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF] active:scale-95 transition-all"
                             >
                               <Minus className="w-3.5 h-3.5" />
                             </button>
-                            <span className="w-6 text-center text-xs font-mono font-bold text-[#131642] tabular-nums">
-                              {qty}
-                            </span>
+                            {byWeight ? (
+                              <button
+                                type="button"
+                                onClick={() => setWeightPickerTarget({ product, store: selectedStore })}
+                                className="min-w-[3.1rem] px-1 text-center text-[11px] font-mono font-bold text-[#131642] tabular-nums hover:text-[#2D3282]"
+                              >
+                                {formatWeightKg(qty)}
+                              </button>
+                            ) : (
+                              <span className="w-6 text-center text-xs font-mono font-bold text-[#131642] tabular-nums">
+                                {qty}
+                              </span>
+                            )}
                             <button
-                              onClick={() => onUpdateQty(product.id, 1)}
-                              aria-label={`Sumar una unidad de ${product.name}`}
+                              type="button"
+                              onClick={() => onUpdateQty(product.id, step)}
+                              aria-label={`Sumar a ${product.name}`}
                               className="w-9 h-9 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF] active:scale-95 transition-all"
                             >
                               <Plus className="w-3.5 h-3.5" />
@@ -416,15 +469,23 @@ export function StorefrontView({
                           </div>
                         ) : (
                           <button
+                            type="button"
                             disabled={disabled}
-                            onClick={() => handleProductAdd(product)}
-                            className="px-3.5 min-h-[38px] text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 bx-gradient-brand bx-gradient-brand-hover text-white shadow-xs disabled:bg-none disabled:bg-slate-200 disabled:text-[#5B5988] disabled:cursor-not-allowed active:scale-[0.97]"
+                            onClick={() => handleProductAdd(product, selectedStore)}
+                            className="inline-flex items-center gap-1 px-3.5 min-h-[38px] text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 bx-gradient-brand bx-gradient-brand-hover text-white shadow-xs disabled:bg-none disabled:bg-slate-200 disabled:text-[#5B5988] disabled:cursor-not-allowed active:scale-[0.97]"
                           >
-                            {!selectedStore.isOpen
-                              ? 'Cerrado'
-                              : !product.inStock
-                                ? 'Agotado'
-                                : '+ Agregar'}
+                            {!selectedStore.isOpen ? (
+                              'Cerrado'
+                            ) : !product.inStock ? (
+                              'Agotado'
+                            ) : byWeight ? (
+                              <>
+                                <Scale className="w-3.5 h-3.5 text-[#C6FF00]" />
+                                Elegir peso
+                              </>
+                            ) : (
+                              '+ Agregar'
+                            )}
                           </button>
                         )}
                       </div>
@@ -436,10 +497,13 @@ export function StorefrontView({
                     <div>
                       <span className="font-mono text-lg font-bold text-[#131642] tabular-nums block">
                         {formatMoney(product.price)}
+                        {byWeight && (
+                          <span className="text-xs font-sans font-semibold text-[#5B5988]"> / kg</span>
+                        )}
                       </span>
                       {qty > 0 && (
                         <span className="text-[11px] font-mono font-semibold text-[#3F6212] tabular-nums">
-                          Total ({qty}): {formatMoney(product.price * qty)}
+                          Total ({byWeight ? formatWeightKg(qty) : qty}): {formatMoney(calculateLinePrice(product.price, qty))}
                         </span>
                       )}
                     </div>
@@ -447,18 +511,31 @@ export function StorefrontView({
                     {qty > 0 ? (
                       <div className="inline-flex items-center gap-1 border border-[#A78BFA] rounded-lg p-1 bg-[#EDE7FF]">
                         <button
-                          onClick={() => onUpdateQty(product.id, -1)}
-                          aria-label={`Quitar una unidad de ${product.name}`}
+                          type="button"
+                          onClick={() => onUpdateQty(product.id, -step)}
+                          aria-label={`Quitar de ${product.name}`}
                           className="w-8 h-8 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF] transition-colors"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="w-7 text-center text-sm font-mono font-bold text-[#131642] tabular-nums">
-                          {qty}
-                        </span>
+                        {byWeight ? (
+                          <button
+                            type="button"
+                            onClick={() => setWeightPickerTarget({ product, store: selectedStore })}
+                            title="Cambiar peso exacto"
+                            className="min-w-[3.4rem] px-1.5 text-center text-xs font-mono font-bold text-[#131642] tabular-nums hover:text-[#2D3282]"
+                          >
+                            {formatWeightKg(qty)}
+                          </button>
+                        ) : (
+                          <span className="w-7 text-center text-sm font-mono font-bold text-[#131642] tabular-nums">
+                            {qty}
+                          </span>
+                        )}
                         <button
-                          onClick={() => onUpdateQty(product.id, 1)}
-                          aria-label={`Sumar una unidad de ${product.name}`}
+                          type="button"
+                          onClick={() => onUpdateQty(product.id, step)}
+                          aria-label={`Sumar a ${product.name}`}
                           className="w-8 h-8 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF] transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -466,15 +543,23 @@ export function StorefrontView({
                       </div>
                     ) : (
                       <button
+                        type="button"
                         disabled={disabled}
-                        onClick={() => handleProductAdd(product)}
-                        className="px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 bx-gradient-brand bx-gradient-brand-hover text-white shadow-xs disabled:bg-none disabled:bg-slate-200 disabled:text-[#5B5988] disabled:cursor-not-allowed active:scale-[0.98]"
+                        onClick={() => handleProductAdd(product, selectedStore)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 bx-gradient-brand bx-gradient-brand-hover text-white shadow-xs disabled:bg-none disabled:bg-slate-200 disabled:text-[#5B5988] disabled:cursor-not-allowed active:scale-[0.98]"
                       >
-                        {!selectedStore.isOpen
-                          ? 'Local cerrado'
-                          : !product.inStock
-                            ? 'Agotado'
-                            : '+ Seleccionar'}
+                        {!selectedStore.isOpen ? (
+                          'Local cerrado'
+                        ) : !product.inStock ? (
+                          'Agotado'
+                        ) : byWeight ? (
+                          <>
+                            <Scale className="w-3.5 h-3.5 text-[#C6FF00]" />
+                            Elegir peso
+                          </>
+                        ) : (
+                          '+ Seleccionar'
+                        )}
                       </button>
                     )}
                   </div>
@@ -509,6 +594,17 @@ export function StorefrontView({
             </button>
           </div>
         )}
+
+        <WeightPickerModal
+          product={weightPickerTarget?.product || null}
+          store={weightPickerTarget?.store || null}
+          initialQty={weightPickerTarget ? getCartQty(weightPickerTarget.product.id) : 0}
+          onClose={() => setWeightPickerTarget(null)}
+          onConfirm={handleWeightConfirm}
+          onRemove={() => {
+            if (weightPickerTarget) onSetCartQty(weightPickerTarget.product, 0);
+          }}
+        />
       </div>
     );
   }
@@ -628,8 +724,9 @@ export function StorefrontView({
               <button
                 type="button"
                 onClick={() => {
-                  onClearCartAndAdd(pendingSwitchProduct);
+                  onClearCartAndAdd(pendingSwitchProduct, pendingSwitchQty);
                   setPendingSwitchProduct(null);
+                  setPendingSwitchQty(1);
                 }}
                 className="px-3 py-1.5 text-xs font-semibold text-white bx-gradient-brand rounded-lg hover:opacity-95"
               >
@@ -655,6 +752,8 @@ export function StorefrontView({
               {matchedProducts.slice(0, 12).map(({ product, store }) => {
                 const qty = getCartQty(product.id);
                 const disabled = !product.inStock || !store.isOpen;
+                const byWeight = isSoldByWeight(product, store.category);
+                const step = byWeight ? WEIGHT_STEP_KG : 1;
 
                 return (
                   <div
@@ -689,7 +788,7 @@ export function StorefrontView({
                           {product.name}
                         </h3>
                         <p className="text-[11px] text-[#5B5988] truncate">
-                          {product.unit}
+                          {byWeight ? 'Por kilo (¼, ½, 1 kg...)' : product.unit}
                           {!product.inStock && (
                             <span className="text-red-700 font-semibold"> · Sin stock</span>
                           )}
@@ -714,25 +813,38 @@ export function StorefrontView({
                       <div className="mt-2 pt-2 border-t border-[#E3DBFF] flex items-center justify-between gap-2">
                         <span className="font-mono text-sm font-bold text-[#131642] tabular-nums">
                           {formatMoney(product.price)}
+                          {byWeight && (
+                            <span className="text-[10px] font-sans font-semibold text-[#5B5988]"> / kg</span>
+                          )}
                         </span>
 
                         {qty > 0 ? (
                           <div className="inline-flex items-center gap-0.5 border border-[#A78BFA] rounded-lg p-0.5 bg-[#EDE7FF]">
                             <button
                               type="button"
-                              onClick={() => onUpdateQty(product.id, -1)}
-                              aria-label={`Quitar una unidad de ${product.name}`}
+                              onClick={() => onUpdateQty(product.id, -step)}
+                              aria-label={`Quitar de ${product.name}`}
                               className="w-7 h-7 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF]"
                             >
                               <Minus className="w-3.5 h-3.5" />
                             </button>
-                            <span className="w-5 text-center text-xs font-mono font-bold text-[#131642] tabular-nums">
-                              {qty}
-                            </span>
+                            {byWeight ? (
+                              <button
+                                type="button"
+                                onClick={() => setWeightPickerTarget({ product, store })}
+                                className="min-w-[2.9rem] px-1 text-center text-[10px] font-mono font-bold text-[#131642] tabular-nums"
+                              >
+                                {formatWeightKg(qty)}
+                              </button>
+                            ) : (
+                              <span className="w-5 text-center text-xs font-mono font-bold text-[#131642] tabular-nums">
+                                {qty}
+                              </span>
+                            )}
                             <button
                               type="button"
-                              onClick={() => onUpdateQty(product.id, 1)}
-                              aria-label={`Sumar una unidad de ${product.name}`}
+                              onClick={() => onUpdateQty(product.id, step)}
+                              aria-label={`Sumar a ${product.name}`}
                               className="w-7 h-7 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF]"
                             >
                               <Plus className="w-3.5 h-3.5" />
@@ -742,10 +854,21 @@ export function StorefrontView({
                           <button
                             type="button"
                             disabled={disabled}
-                            onClick={() => handleProductAdd(product)}
-                            className="px-3 py-1.5 text-[11px] font-semibold rounded-lg bx-gradient-brand bx-gradient-brand-hover text-white disabled:bg-none disabled:bg-slate-200 disabled:text-[#5B5988] disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+                            onClick={() => handleProductAdd(product, store)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold rounded-lg bx-gradient-brand bx-gradient-brand-hover text-white disabled:bg-none disabled:bg-slate-200 disabled:text-[#5B5988] disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                           >
-                            {!store.isOpen ? 'Cerrado' : !product.inStock ? 'Agotado' : '+ Agregar'}
+                            {!store.isOpen ? (
+                              'Cerrado'
+                            ) : !product.inStock ? (
+                              'Agotado'
+                            ) : byWeight ? (
+                              <>
+                                <Scale className="w-3 h-3 text-[#C6FF00]" />
+                                Peso
+                              </>
+                            ) : (
+                              '+ Agregar'
+                            )}
                           </button>
                         )}
                       </div>
@@ -914,7 +1037,7 @@ export function StorefrontView({
               El mismo precio del local, sin comisiones ocultas
             </h2>
             <p className="text-[#DDD6FE] text-xs sm:text-sm leading-relaxed mb-5 sm:mb-6">
-              Elegís tu comida, verduras o bodega al valor exacto del mostrador. Al hacer tu pedido compartís tu sector y chateás en vivo para que te asignemos una tarifa justa en moto de $1, $2 o $3 dólares.
+              Elegís tu comida, verduras o bodega al valor exacto del mostrador. Al hacer tu pedido compartís tu sector y chateás en vivo para que te asignemos una tarifa justa en moto de $1, $2, $3 o $5 dólares.
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/15 text-xs">
               <div>
@@ -922,7 +1045,7 @@ export function StorefrontView({
                 <p className="text-[#DDD6FE]/80 mt-0.5">Precio real de tienda</p>
               </div>
               <div>
-                <p className="font-mono font-bold text-white">$1 – $3 envío</p>
+                <p className="font-mono font-bold text-white">$1 – $5 envío</p>
                 <p className="text-[#DDD6FE]/80 mt-0.5">Según tu sector</p>
               </div>
               <div>
@@ -946,6 +1069,17 @@ export function StorefrontView({
           </div>
         </div>
       </section>
+
+      <WeightPickerModal
+        product={weightPickerTarget?.product || null}
+        store={weightPickerTarget?.store || null}
+        initialQty={weightPickerTarget ? getCartQty(weightPickerTarget.product.id) : 0}
+        onClose={() => setWeightPickerTarget(null)}
+        onConfirm={handleWeightConfirm}
+        onRemove={() => {
+          if (weightPickerTarget) onSetCartQty(weightPickerTarget.product, 0);
+        }}
+      />
     </div>
   );
 }
