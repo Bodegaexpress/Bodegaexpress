@@ -33,6 +33,7 @@ import {
   type CheckoutDraft,
   type SavedCustomerProfile,
 } from '../lib/customerProfile';
+import { formatBcvRate, formatBs, useBcvRate } from '../lib/bcvRate';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
 import {
@@ -119,6 +120,7 @@ export function CartDrawer({
   const [formError, setFormError] = useState('');
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
   const [googleError, setGoogleError] = useState('');
+  const { bcvRate } = useBcvRate();
 
   const hydratedUidRef = useRef<string | null>(null);
   const userEditedFieldsRef = useRef(false);
@@ -578,9 +580,19 @@ export function CartDrawer({
                     $1, $2, $3 o $5 (a cotizar)
                   </span>
                 </div>
-                <div className="pt-2.5 border-t border-[#C4B5FD] flex items-center justify-between font-semibold text-[#131642] text-base">
-                  <span>Subtotal productos</span>
-                  <span className="font-mono tabular-nums">{formatMoney(itemsSubtotal)}</span>
+                <div className="pt-2.5 border-t border-[#C4B5FD] space-y-1">
+                  <div className="flex items-center justify-between font-semibold text-[#131642] text-base">
+                    <span>Subtotal productos</span>
+                    <span className="font-mono tabular-nums">{formatMoney(itemsSubtotal)}</span>
+                  </div>
+                  {bcvRate && (
+                    <div className="flex items-center justify-between text-xs text-[#2D3282]">
+                      <span>Ref. BCV ({formatBcvRate(bcvRate)})</span>
+                      <span className="font-mono font-bold tabular-nums text-[#131642]">
+                        ≈ {formatBs(itemsSubtotal, bcvRate)}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <p className="text-xs text-[#43426F] leading-relaxed">
                   Al enviar tu pedido compartís tu sector o ubicación GPS. El administrador asignará la tarifa exacta ($1, $2, $3 o $5) y podrás escribir referencias en el chat.

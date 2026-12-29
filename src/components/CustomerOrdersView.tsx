@@ -16,10 +16,18 @@ import {
   MessageCircle,
   Package,
   Receipt,
+  RefreshCw,
   Wallet,
   X,
   XCircle,
 } from 'lucide-react';
+import {
+  formatBcvDate,
+  formatBcvRate,
+  formatBs,
+  formatBsPlain,
+  useBcvRate,
+} from '../lib/bcvRate';
 import { compressImageFileToDataUrl } from '../lib/imageUpload';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
@@ -97,6 +105,7 @@ export function CustomerOrdersView({
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
   const [googleSigningIn, setGoogleSigningIn] = useState(false);
   const [googleError, setGoogleError] = useState('');
+  const { bcvInfo, bcvRate, bcvLoading, refreshBcv } = useBcvRate();
 
   // Show only active/in-progress orders (hide completed or cancelled history to keep it simple)
   const activeOrders = orders.filter(
@@ -555,9 +564,19 @@ export function CustomerOrdersView({
                           </span>
                         )}
                       </div>
-                      <div className="pt-2 border-t border-[#C4B5FD] flex justify-between text-sm font-bold text-[#131642]">
-                        <span>{isQuoting ? 'Subtotal actual' : 'Total a pagar'}</span>
-                        <span className="font-mono tabular-nums">{formatMoney(order.totalAmount)}</span>
+                      <div className="pt-2 border-t border-[#C4B5FD] space-y-1">
+                        <div className="flex justify-between text-sm font-bold text-[#131642]">
+                          <span>{isQuoting ? 'Subtotal actual' : 'Total a pagar'}</span>
+                          <span className="font-mono tabular-nums">{formatMoney(order.totalAmount)}</span>
+                        </div>
+                        {bcvRate && (
+                          <div className="flex justify-between items-baseline text-[11px] text-[#2D3282]">
+                            <span>Ref. BCV ({formatBcvRate(bcvRate)})</span>
+                            <span className="font-mono font-bold tabular-nums text-[#131642]">
+                              ≈ {formatBs(order.totalAmount, bcvRate)}
+                            </span>
+                          </div>
+                        )}
                       </div>
                       {order.customerSector && (
                         <div className="pt-2 text-[#43426F] flex items-start gap-1.5">
@@ -636,10 +655,80 @@ export function CustomerOrdersView({
                           </div>
                         </div>
 
+                        {/* Automatic BCV Rate → Bolívares Conversion Panel */}
+                        <div className="bg-[#131642] border border-[#2D3282] rounded-xl p-3.5 text-white space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-[#C6FF00]">
+                              Monto en Bolívares (Tasa BCV del día)
+                            </span>
+                            <button
+                              type="button"
+                              disabled={bcvLoading}
+                              onClick={() => void refreshBcv()}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D6CEFF] hover:text-[#C6FF00] disabled:opacity-50 transition-colors"
+                            >
+                              <RefreshCw className={`w-3 h-3 ${bcvLoading ? 'animate-spin' : ''}`} />
+                              {bcvLoading ? 'Actualizando...' : 'Actualizar tasa'}
+                            </button>
+                          </div>
+
+                          {bcvRate ? (
+                            <>
+                              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className="font-mono text-xl sm:text-2xl font-extrabold text-[#C6FF00] tabular-nums">
+                                  {formatBs(order.totalAmount, bcvRate)}
+                                </span>
+                                <span className="text-[11px] text-[#D6CEFF] font-mono">
+                                  1 $ = {formatBcvRate(bcvRate)}
+                                  {bcvInfo?.updatedAt ? ` · ${formatBcvDate(bcvInfo.updatedAt)}` : ''}
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-[11px] text-[#D6CEFF]">
+                                <div>
+                                  <span className="block opacity-80">Productos</span>
+                                  <span className="font-mono font-semibold text-white tabular-nums">
+                                    {formatBs(order.itemsSubtotal, bcvRate)}
+                                  </span>
+                                </div>
+                                <div className="border-x border-white/10 px-2">
+                                  <span className="block opacity-80">Delivery</span>
+                                  <span className="font-mono font-semibold text-[#C6FF00] tabular-nums">
+                                    +{formatBs(order.deliveryFee, bcvRate)}
+                                  </span>
+                                </div>
+                                <div className="text-right">
+                                  <span className="block opacity-80">Total Bs.</span>
+                                  <span className="font-mono font-bold text-[#C6FF00] tabular-nums">
+                                    {formatBs(order.totalAmount, bcvRate)}
+                                  </span>
+                                </div>
+                              </div>
+                              {bcvInfo?.isStale && (
+                                <p className="text-[10px] text-amber-300">
+                                  Mostrando última tasa BCV guardada sin conexión. Tocá “Actualizar tasa” al recuperar internet.
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <p className="text-xs text-[#D6CEFF]">
+                              {bcvLoading
+                                ? 'Consultando la tasa oficial BCV del día...'
+                                : 'No pudimos consultar la tasa BCV en este momento. Tocá “Actualizar tasa” para reintentar.'}
+                            </p>
+                          )}
+                        </div>
+
                         {order.paymentMethod === 'efectivo' ? (
                           <p className="text-xs text-[#2E2D59]">
                             Abonás el total completo de{' '}
-                            <strong className="font-mono text-[#131642]">{formatMoney(order.totalAmount)}</strong>{' '}
+                            <strong className="font-mono text-[#131642]">{formatMoney(order.totalAmount)}</strong>
+                            {bcvRate ? (
+                              <>
+                                {' '}
+                                (<strong className="font-mono text-[#131642]">{formatBs(order.totalAmount, bcvRate)}</strong>{' '}
+                                a tasa BCV)
+                              </>
+                            ) : null}{' '}
                             en efectivo al recibir el pedido.
                           </p>
                         ) : (
@@ -673,6 +762,31 @@ export function CustomerOrdersView({
                                     )}
                                   </button>
 
+                                  {bcvRate && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleCopyAccount(
+                                          `${order.id}-amount-bs`,
+                                          formatBsPlain(order.totalAmount, bcvRate),
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#C6FF00] text-[#131642] rounded-lg hover:bg-[#D7FF47] shrink-0"
+                                    >
+                                      {copiedKey === `${order.id}-amount-bs` ? (
+                                        <>
+                                          <Check className="w-3.5 h-3.5" />
+                                          Bolívares copiados
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Copy className="w-3.5 h-3.5" />
+                                          Copiar {formatBs(order.totalAmount, bcvRate)}
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -681,17 +795,17 @@ export function CustomerOrdersView({
                                         String(order.totalAmount),
                                       )
                                     }
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#C6FF00] text-[#131642] rounded-lg hover:bg-[#D7FF47] shrink-0"
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#DDD5FF] shrink-0"
                                   >
                                     {copiedKey === `${order.id}-amount` ? (
                                       <>
-                                        <Check className="w-3.5 h-3.5" />
-                                        Monto copiado
+                                        <Check className="w-3.5 h-3.5 text-[#3F6212]" />
+                                        USD copiado
                                       </>
                                     ) : (
                                       <>
                                         <Copy className="w-3.5 h-3.5" />
-                                        Copiar monto ({formatMoney(order.totalAmount)})
+                                        Copiar {formatMoney(order.totalAmount)}
                                       </>
                                     )}
                                   </button>

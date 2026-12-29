@@ -220,6 +220,103 @@ async function startServer() {
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '32kb' }));
 
+  const BCV_CACHE_TTL_MS = 15 * 60 * 1000;
+  let bcvCache: {
+    expiresAt: number;
+    payload: { ok: true; rate: number; source: string; updatedAt: string; fetchedAt: string };
+  } | null = null;
+
+  app.get('/api/bcv-rate', async (req: Request, res: Response) => {
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const now = Date.now();
+    if (!forceRefresh && bcvCache && bcvCache.expiresAt > now) {
+      res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
+      res.status(200).json(bcvCache.payload);
+      return;
+    }
+
+    const fetchedAt = new Date().toISOString();
+    const fetchWithTimeout = async <T,>(url: string, ms = 5000): Promise<T> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        const upstream = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
+        return (await upstream.json()) as T;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    try {
+      let payload: { ok: true; rate: number; source: string; updatedAt: string; fetchedAt: string } | null = null;
+
+      try {
+        const data = await fetchWithTimeout<{ promedio?: number; fechaActualizacion?: string }>(
+          'https://ve.dolarapi.com/v1/dolares/oficial',
+        );
+        const rate = Number(data?.promedio);
+        if (Number.isFinite(rate) && rate > 1) {
+          payload = {
+            ok: true,
+            rate: Number(rate.toFixed(4)),
+            source: 'BCV Oficial (dolarapi.com)',
+            updatedAt: typeof data.fechaActualizacion === 'string' ? data.fechaActualizacion : fetchedAt,
+            fetchedAt,
+          };
+        }
+      } catch {
+        // Fallback to secondary source below
+      }
+
+      if (!payload) {
+        const er = await fetchWithTimeout<{
+          rates?: { VES?: number };
+          time_last_update_utc?: string;
+        }>('https://open.er-api.com/v6/latest/USD');
+        const ves = Number(er?.rates?.VES);
+        if (Number.isFinite(ves) && ves > 1) {
+          let updatedAt = fetchedAt;
+          if (er?.time_last_update_utc) {
+            const parsed = new Date(er.time_last_update_utc);
+            if (!Number.isNaN(parsed.getTime())) updatedAt = parsed.toISOString();
+          }
+          payload = {
+            ok: true,
+            rate: Number(ves.toFixed(4)),
+            source: 'Tasa oficial VES (open.er-api.com)',
+            updatedAt,
+            fetchedAt,
+          };
+        }
+      }
+
+      if (!payload) {
+        throw new Error('No se pudo obtener la tasa BCV');
+      }
+
+      bcvCache = { expiresAt: now + BCV_CACHE_TTL_MS, payload };
+      res.setHeader(
+        'Cache-Control',
+        forceRefresh ? 'no-store' : 'public, s-maxage=900, stale-while-revalidate=3600',
+      );
+      res.status(200).json(payload);
+    } catch (err) {
+      if (bcvCache) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(200).json(bcvCache.payload);
+        return;
+      }
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Error consultando tasa BCV',
+      });
+    }
+  });
+
   app.post('/api/notify-order', async (req: Request, res: Response) => {
     const authHeader = req.headers.authorization || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';

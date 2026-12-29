@@ -14,9 +14,11 @@ import {
   MapPin,
   Phone,
   Receipt,
+  RefreshCw,
   Store as StoreIcon,
   Wallet,
 } from 'lucide-react';
+import { formatBcvDate, formatBcvRate, formatBs, useBcvRate } from '../lib/bcvRate';
 import { formatOrderItemQty } from '../lib/weightPricing';
 import {
   formatMoney,
@@ -131,6 +133,7 @@ export function FleetStatementTab({
   const [storeFilter, setStoreFilter] = useState<string>('all');
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const { bcvInfo, bcvRate, bcvLoading, refreshBcv } = useBcvRate();
 
   // Build quick-jump chips for recent days that have orders
   const activeDateKeys = useMemo(() => {
@@ -415,6 +418,24 @@ export function FleetStatementTab({
             <p className="text-xs text-[#D6CEFF] mt-1">
               Seleccioná cualquier fecha para revisar cobros, pagar a cada negocio y separar tu comisión de delivery.
             </p>
+            {bcvRate && (
+              <div className="mt-2 inline-flex flex-wrap items-center gap-2 text-[11px] bg-[#1B1F54] border border-[#3E4396] rounded-lg px-2.5 py-1">
+                <span className="text-[#C6FF00] font-bold">BCV hoy:</span>
+                <span className="font-mono font-bold text-white">1 $ = {formatBcvRate(bcvRate)}</span>
+                {bcvInfo?.updatedAt && (
+                  <span className="text-[#C4B5FD]">({formatBcvDate(bcvInfo.updatedAt)})</span>
+                )}
+                <button
+                  type="button"
+                  disabled={bcvLoading}
+                  onClick={() => void refreshBcv()}
+                  className="inline-flex items-center gap-1 text-[#C6FF00] hover:underline disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${bcvLoading ? 'animate-spin' : ''}`} />
+                  Refrescar
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -508,6 +529,11 @@ export function FleetStatementTab({
           <p className="font-mono text-2xl font-extrabold text-[#131642] tabular-nums mt-1">
             {formatMoney(totals.totalCollected)}
           </p>
+          {bcvRate && (
+            <p className="font-mono text-xs font-semibold text-[#2D3282] tabular-nums">
+              ≈ {formatBs(totals.totalCollected, bcvRate)}
+            </p>
+          )}
           <p className="text-[11px] text-[#43426F] mt-1">
             Entró en tus cuentas / efectivo
           </p>
@@ -520,6 +546,11 @@ export function FleetStatementTab({
           <p className="font-mono text-2xl font-extrabold text-[#131642] tabular-nums mt-1">
             {formatMoney(totals.productsToPayStores)}
           </p>
+          {bcvRate && (
+            <p className="font-mono text-xs font-semibold text-[#2D3282] tabular-nums">
+              ≈ {formatBs(totals.productsToPayStores, bcvRate)}
+            </p>
+          )}
           <p className="text-[11px] text-[#2E2D59] mt-1">
             100% para los {storeBreakdown.length}{' '}
             {storeBreakdown.length === 1 ? 'negocio' : 'negocios'}
@@ -533,6 +564,11 @@ export function FleetStatementTab({
           <p className="font-mono text-2xl font-extrabold text-[#131642] tabular-nums mt-1">
             {formatMoney(totals.deliveryCommission)}
           </p>
+          {bcvRate && (
+            <p className="font-mono text-xs font-semibold text-[#365314] tabular-nums">
+              ≈ {formatBs(totals.deliveryCommission, bcvRate)}
+            </p>
+          )}
           <p className="text-[11px] text-[#3F6212] font-semibold mt-1">
             Dinero que queda para vos
           </p>

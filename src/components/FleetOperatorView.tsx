@@ -29,6 +29,7 @@ import {
   Phone,
   Plus,
   Receipt,
+  RefreshCw,
   Scale,
   ShieldAlert,
   Sparkles,
@@ -39,6 +40,12 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import {
+  formatBcvDate,
+  formatBcvRate,
+  formatBs,
+  useBcvRate,
+} from '../lib/bcvRate';
 import { compressImageFileToDataUrl } from '../lib/imageUpload';
 import { BOOTSTRAPPED_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -105,6 +112,7 @@ export function FleetOperatorView({
   initialStoreId = null,
 }: FleetOperatorViewProps) {
   const [subTab, setSubTab] = useState<'dispatch' | 'statement' | 'stores' | 'payments'>(initialSubTab);
+  const { bcvInfo, bcvRate, bcvLoading, refreshBcv } = useBcvRate();
   const [orderFilter, setOrderFilter] = useState<'active' | 'all' | 'delivered'>('active');
   const [privateContacts, setPrivateContacts] = useState<Record<string, StorePrivateContact>>({});
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
@@ -1163,9 +1171,19 @@ export function FleetOperatorView({
                             {order.status === 'quoting' ? 'Por asignar' : formatMoney(order.deliveryFee)}
                           </span>
                         </div>
-                        <div className="pt-2 border-t border-[#C4B5FD] flex justify-between text-sm font-bold text-[#131642]">
-                          <span>Total a cobrar</span>
-                          <span className="font-mono tabular-nums">{formatMoney(order.totalAmount)}</span>
+                        <div className="pt-2 border-t border-[#C4B5FD] space-y-1">
+                          <div className="flex justify-between text-sm font-bold text-[#131642]">
+                            <span>Total a cobrar</span>
+                            <span className="font-mono tabular-nums">{formatMoney(order.totalAmount)}</span>
+                          </div>
+                          {bcvRate && (
+                            <div className="flex justify-between text-[11px] text-[#2D3282]">
+                              <span>En Bs. (BCV)</span>
+                              <span className="font-mono font-bold tabular-nums text-[#131642]">
+                                ≈ {formatBs(order.totalAmount, bcvRate)}
+                              </span>
+                            </div>
+                          )}
                         </div>
                         <p className="text-[11px] text-[#5B5988]">
                           Medio: {PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
@@ -1409,6 +1427,42 @@ export function FleetOperatorView({
             <p className="text-xs text-[#43426F] mt-1">
               Cuando sumes tu comisión de envío ($1 a $5) al pedido, el cliente verá aquí el total completo para pagarlo a una misma cuenta tuya y podrá escribirte por WhatsApp.
             </p>
+          </div>
+
+          {/* Automatic Live BCV Exchange Rate Status Card */}
+          <div className="mb-6 bg-[#131642] text-white border border-[#2D3282] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#C6FF00]">
+                Tasa BCV del día (automática)
+              </p>
+              {bcvRate ? (
+                <>
+                  <p className="font-mono text-lg font-extrabold text-white tabular-nums">
+                    1 $ = {formatBcvRate(bcvRate)}
+                  </p>
+                  <p className="text-[11px] text-[#D6CEFF]">
+                    Fuente: {bcvInfo?.source || 'BCV Oficial'}
+                    {bcvInfo?.updatedAt ? ` · Actualizada: ${formatBcvDate(bcvInfo.updatedAt)}` : ''}
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-[#D6CEFF]">
+                  {bcvLoading ? 'Consultando tasa oficial BCV...' : 'Sin conexión con la tasa BCV en este momento.'}
+                </p>
+              )}
+              <p className="text-[11px] text-[#C4B5FD] pt-0.5">
+                Los clientes ven automáticamente el monto en Bolívares al confirmarse el delivery.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={bcvLoading}
+              onClick={() => void refreshBcv()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C6FF00] hover:bg-[#D7FF47] text-[#131642] text-xs font-extrabold rounded-lg transition-colors disabled:opacity-50 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${bcvLoading ? 'animate-spin' : ''}`} />
+              {bcvLoading ? 'Actualizando...' : 'Actualizar tasa BCV'}
+            </button>
           </div>
 
           <form onSubmit={handleSaveOperatorConfig} className="space-y-5">
