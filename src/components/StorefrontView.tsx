@@ -9,6 +9,7 @@ import {
   Search,
   ShoppingCart,
   Store as StoreIcon,
+  X,
 } from 'lucide-react';
 import {
   ASSET_IMAGES,
@@ -39,6 +40,14 @@ interface StorefrontViewProps {
   isAdmin?: boolean;
 }
 
+function normalizeSearch(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 export function StorefrontView({
   stores,
   products,
@@ -66,19 +75,52 @@ export function StorefrontView({
     [stores, selectedStoreId],
   );
 
+  const normalizedQuery = useMemo(() => normalizeSearch(storeSearch), [storeSearch]);
+
+  const storesById = useMemo(() => {
+    const map = new Map<string, Store>();
+    stores.forEach((s) => map.set(s.id, s));
+    return map;
+  }, [stores]);
+
+  const matchedProducts = useMemo(() => {
+    if (!normalizedQuery) return [];
+    return products
+      .map((product) => ({ product, store: storesById.get(product.storeId) }))
+      .filter((entry): entry is { product: Product; store: Store } => {
+        if (!entry.store) return false;
+        if (onlyOpen && !entry.store.isOpen) return false;
+        if (storeCategory !== 'all' && entry.store.category !== storeCategory) return false;
+        const catLabel = PRODUCT_CATEGORY_LABELS[entry.product.category] || '';
+        const haystack = normalizeSearch(
+          `${entry.product.name} ${entry.product.unit} ${catLabel}`,
+        );
+        return haystack.includes(normalizedQuery);
+      });
+  }, [products, storesById, normalizedQuery, onlyOpen, storeCategory]);
+
+  const matchingProductsByStore = useMemo(() => {
+    const map = new Map<string, Product[]>();
+    matchedProducts.forEach(({ product }) => {
+      const list = map.get(product.storeId) || [];
+      list.push(product);
+      map.set(product.storeId, list);
+    });
+    return map;
+  }, [matchedProducts]);
+
   const filteredStores = useMemo(() => {
-    const q = storeSearch.trim().toLowerCase();
     return stores.filter((store) => {
       if (onlyOpen && !store.isOpen) return false;
       if (storeCategory !== 'all' && store.category !== storeCategory) return false;
-      if (!q) return true;
-      return (
-        store.name.toLowerCase().includes(q) ||
-        store.neighborhood.toLowerCase().includes(q) ||
-        store.description.toLowerCase().includes(q)
+      if (!normalizedQuery) return true;
+      const storeHaystack = normalizeSearch(
+        `${store.name} ${store.neighborhood} ${store.description} ${STORE_CATEGORY_LABELS[store.category] || ''}`,
       );
+      if (storeHaystack.includes(normalizedQuery)) return true;
+      return (matchingProductsByStore.get(store.id)?.length || 0) > 0;
     });
-  }, [stores, storeCategory, storeSearch, onlyOpen]);
+  }, [stores, storeCategory, normalizedQuery, onlyOpen, matchingProductsByStore]);
 
   const allSelectedStoreProducts = useMemo(() => {
     if (!selectedStore) return [];
@@ -87,11 +129,12 @@ export function StorefrontView({
 
   const storeProducts = useMemo(() => {
     if (!selectedStore) return [];
-    const q = productSearch.trim().toLowerCase();
+    const q = normalizeSearch(productSearch);
     return allSelectedStoreProducts.filter((p) => {
       if (productCategory !== 'all' && p.category !== productCategory) return false;
       if (!q) return true;
-      return p.name.toLowerCase().includes(q) || p.unit.toLowerCase().includes(q);
+      const catLabel = PRODUCT_CATEGORY_LABELS[p.category] || '';
+      return normalizeSearch(`${p.name} ${p.unit} ${catLabel}`).includes(q);
     });
   }, [allSelectedStoreProducts, selectedStore, productCategory, productSearch]);
 
@@ -483,20 +526,31 @@ export function StorefrontView({
               Locales disponibles
             </h1>
             <p className="text-xs sm:text-sm text-[#43426F] mt-1">
-              Tocá un comercio para ver sus productos con foto y precio real.
+              Buscá un local o escribí un artículo para ver exactamente dónde lo venden.
             </p>
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="relative flex-1 md:w-72">
+            <div className="relative flex-1 md:w-80">
               <Search className="w-4 h-4 text-[#3730A3] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={storeSearch}
                 onChange={(e) => setStoreSearch(e.target.value)}
-                placeholder="Buscar local, comida, bodega..."
-                className="w-full pl-9 pr-3 py-2.5 sm:py-2 text-sm bg-[#F7F4FF] border border-[#C4B5FD] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                placeholder="Buscar local o artículo (ej: arroz, pollo)..."
+                aria-label="Buscar locales o artículos"
+                className="w-full pl-9 pr-9 py-2.5 sm:py-2 text-sm bg-[#F7F4FF] border border-[#C4B5FD] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
               />
+              {storeSearch && (
+                <button
+                  type="button"
+                  onClick={() => setStoreSearch('')}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#5B5988] hover:text-[#131642] hover:bg-[#DDD5FF]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
             {isAdmin && (
               <button
@@ -555,6 +609,165 @@ export function StorefrontView({
           </div>
         </div>
 
+        {/* Cart Switch Confirmation Banner when adding from global search */}
+        {pendingSwitchProduct && (
+          <div className="mb-5 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="text-sm text-amber-900">
+              <strong className="font-semibold">Tenés productos de otro comercio en tu carrito.</strong>{' '}
+              Cada moto retira de un comercio por pedido. ¿Querés vaciar el carrito actual y agregar{' '}
+              <span className="font-medium">{pendingSwitchProduct.name}</span>?
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendingSwitchProduct(null)}
+                className="px-3 py-1.5 text-xs font-medium text-[#2E2D59] bg-[#F7F4FF] border border-[#C9BDFF] rounded-lg hover:bg-[#E2DAFF]"
+              >
+                Mantener actual
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClearCartAndAdd(pendingSwitchProduct);
+                  setPendingSwitchProduct(null);
+                }}
+                className="px-3 py-1.5 text-xs font-semibold text-white bx-gradient-brand rounded-lg hover:opacity-95"
+              >
+                Iniciar pedido aquí
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Global Article Search Results */}
+        {normalizedQuery && matchedProducts.length > 0 && (
+          <div className="mb-6 sm:mb-8">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#131642]">
+                Artículos encontrados ({matchedProducts.length})
+              </h2>
+              <span className="text-[11px] sm:text-xs font-medium text-[#43426F]">
+                Para &ldquo;{storeSearch.trim()}&rdquo;
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {matchedProducts.slice(0, 12).map(({ product, store }) => {
+                const qty = getCartQty(product.id);
+                const disabled = !product.inStock || !store.isOpen;
+
+                return (
+                  <div
+                    key={product.id}
+                    className={`bg-[#F7F4FF] border rounded-2xl p-3 flex gap-3 bx-card-dynamic ${
+                      qty > 0
+                        ? 'border-[#84CC16] ring-2 ring-[#84CC16]/20'
+                        : 'border-[#D6CCFF] hover:border-[#6D5ACD]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProductCategory('all');
+                        setProductSearch(storeSearch.trim());
+                        onSelectStore(store.id);
+                      }}
+                      className="w-20 h-20 rounded-xl bg-[#EDE7FF] overflow-hidden shrink-0 border border-[#D6CCFF]"
+                    >
+                      <ProductVisual
+                        imageKey={product.imageKey}
+                        customPhoto={product.customPhoto}
+                        category={product.category}
+                        name={product.name}
+                        unit={product.unit}
+                      />
+                    </button>
+
+                    <div className="flex-1 min-w-0 flex flex-col justify-between">
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-[#131642] leading-snug truncate">
+                          {product.name}
+                        </h3>
+                        <p className="text-[11px] text-[#5B5988] truncate">
+                          {product.unit}
+                          {!product.inStock && (
+                            <span className="text-red-700 font-semibold"> · Sin stock</span>
+                          )}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProductCategory('all');
+                            setProductSearch(storeSearch.trim());
+                            onSelectStore(store.id);
+                          }}
+                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D3282] hover:text-[#3F6212] transition-colors max-w-full"
+                        >
+                          <StoreIcon className="w-3 h-3 shrink-0 text-[#4D7C0F]" />
+                          <span className="truncate">{store.name}</span>
+                          <span className={`shrink-0 ${store.isOpen ? 'text-[#3F6212]' : 'text-red-700'}`}>
+                            · {store.isOpen ? 'Abierto' : 'Cerrado'}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="mt-2 pt-2 border-t border-[#E3DBFF] flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm font-bold text-[#131642] tabular-nums">
+                          {formatMoney(product.price)}
+                        </span>
+
+                        {qty > 0 ? (
+                          <div className="inline-flex items-center gap-0.5 border border-[#A78BFA] rounded-lg p-0.5 bg-[#EDE7FF]">
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQty(product.id, -1)}
+                              aria-label={`Quitar una unidad de ${product.name}`}
+                              className="w-7 h-7 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF]"
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="w-5 text-center text-xs font-mono font-bold text-[#131642] tabular-nums">
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateQty(product.id, 1)}
+                              aria-label={`Sumar una unidad de ${product.name}`}
+                              className="w-7 h-7 flex items-center justify-center rounded-md text-[#131642] hover:bg-[#F7F4FF]"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => handleProductAdd(product)}
+                            className="px-3 py-1.5 text-[11px] font-semibold rounded-lg bx-gradient-brand bx-gradient-brand-hover text-white disabled:bg-none disabled:bg-slate-200 disabled:text-[#5B5988] disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+                          >
+                            {!store.isOpen ? 'Cerrado' : !product.inStock ? 'Agotado' : '+ Agregar'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {matchedProducts.length > 12 && (
+              <p className="text-[11px] text-[#5B5988] mt-2">
+                Mostrando los primeros 12 artículos. Tocá un local abajo para ver todo su catálogo.
+              </p>
+            )}
+          </div>
+        )}
+
+        {normalizedQuery && filteredStores.length > 0 && (
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#131642] mb-3">
+            Locales que coinciden o venden &ldquo;{storeSearch.trim()}&rdquo; ({filteredStores.length})
+          </h2>
+        )}
+
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
             {[1, 2, 3].map((i) => (
@@ -579,12 +792,12 @@ export function StorefrontView({
             <h3 className="font-display text-lg font-semibold text-[#131642] mb-1">
               {stores.length === 0
                 ? 'Todavía no hay locales cargados'
-                : 'No encontramos locales con esa búsqueda'}
+                : 'No encontramos locales ni artículos con esa búsqueda'}
             </h3>
             <p className="text-sm text-[#43426F] max-w-md mx-auto mb-5">
               {stores.length === 0
                 ? 'Si sos el administrador, ingresá a Flota Moto para agregar tus locales (por ejemplo El Rincón Crujiente) y cargar sus productos.'
-                : 'Intentá con otro nombre o limpiá los filtros activos.'}
+                : 'Intentá con otro nombre de local o artículo, o limpiá los filtros activos.'}
             </p>
             {stores.length === 0 ? (
               <button
@@ -611,6 +824,9 @@ export function StorefrontView({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
             {filteredStores.map((store) => {
               const storeProdCount = products.filter((p) => p.storeId === store.id).length;
+              const matchedStoreItems = normalizedQuery
+                ? matchingProductsByStore.get(store.id) || []
+                : [];
 
               return (
                 <button
@@ -618,7 +834,7 @@ export function StorefrontView({
                   type="button"
                   onClick={() => {
                     setProductCategory('all');
-                    setProductSearch('');
+                    setProductSearch(matchedStoreItems.length > 0 ? storeSearch.trim() : '');
                     onSelectStore(store.id);
                   }}
                   className="text-left group bg-[#F7F4FF] border border-[#D6CCFF] hover:border-[#6D5ACD]/80 rounded-2xl overflow-hidden flex flex-col justify-between bx-card-dynamic active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#84CC16]"
@@ -655,9 +871,16 @@ export function StorefrontView({
                         <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#4D7C0F] shrink-0" />
                         <span className="truncate">{store.neighborhood}</span>
                       </p>
-                      <p className="text-xs sm:text-sm text-[#43426F] line-clamp-1 sm:line-clamp-2 leading-snug sm:leading-relaxed">
-                        {store.description}
-                      </p>
+                      {matchedStoreItems.length > 0 ? (
+                        <p className="text-xs font-semibold text-[#365314] line-clamp-1 sm:line-clamp-2 leading-snug">
+                          Vende: {matchedStoreItems.slice(0, 3).map((p) => p.name).join(', ')}
+                          {matchedStoreItems.length > 3 ? ` +${matchedStoreItems.length - 3}` : ''}
+                        </p>
+                      ) : (
+                        <p className="text-xs sm:text-sm text-[#43426F] line-clamp-1 sm:line-clamp-2 leading-snug sm:leading-relaxed">
+                          {store.description}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -669,7 +892,7 @@ export function StorefrontView({
                       </strong>
                     </span>
                     <span className="font-semibold text-[#2D3282] group-hover:text-[#4D7C0F] transition-colors">
-                      Ver productos →
+                      {matchedStoreItems.length > 0 ? 'Ver coincidencia →' : 'Ver productos →'}
                     </span>
                   </div>
                 </button>

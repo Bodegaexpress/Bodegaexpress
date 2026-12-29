@@ -695,8 +695,10 @@ function BarrioMotoApp() {
               activeCustomerOrders[0].paymentMethod !== 'efectivo' &&
               !activeCustomerOrders[0].paymentReference &&
               !activeCustomerOrders[0].paymentReceiptPhoto
-                ? ' Ya tiene tarifa asignada: ingresá para anotar tu referencia o subir el capture.'
-                : ' Seguí el estado, tarifa y chat en vivo desde Mis Pedidos.'}
+                ? ` ¡Delivery asignado (${formatMoney(activeCustomerOrders[0].deliveryFee)})! Total: ${formatMoney(activeCustomerOrders[0].totalAmount)} — Entrá para ver los datos de pago y anotar tu referencia.`
+                : activeCustomerOrders[0].status === 'quoting'
+                  ? ' Esperando tarifa de delivery ($1–$3) para mostrarte los datos de pago.'
+                  : ' Seguí el estado, tarifa y chat en vivo desde Mis Pedidos.'}
             </span>
             <button
               type="button"

@@ -10,6 +10,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Lock,
   LogIn,
   MapPin,
   MessageCircle,
@@ -560,83 +561,176 @@ export function CustomerOrdersView({
                     </div>
                   </div>
 
-                  {/* Unified Single-Account Payment Details once fee is assigned */}
+                  {/* Locked Payment Notice while waiting for delivery fee */}
+                  {isQuoting && order.status !== 'cancelled' && (
+                    <div className="bg-[#EDE7FF] border border-dashed border-[#8B7CE8] rounded-xl p-4 flex items-start gap-3">
+                      <span className="w-9 h-9 rounded-xl bg-[#131642] text-[#C6FF00] flex items-center justify-center shrink-0 mt-0.5">
+                        <Lock className="w-4 h-4" />
+                      </span>
+                      <div className="space-y-1 text-xs min-w-0">
+                        <p className="font-bold text-[#131642]">
+                          {order.paymentMethod === 'efectivo'
+                            ? 'Total final bloqueado hasta confirmar el delivery'
+                            : `Datos de ${PAYMENT_METHOD_LABELS[order.paymentMethod]} bloqueados hasta confirmar el delivery`}
+                        </p>
+                        <p className="text-[#43426F] leading-relaxed">
+                          Por ahora solo se muestra tu compra de{' '}
+                          <strong className="font-mono text-[#131642] tabular-nums">
+                            {formatMoney(order.itemsSubtotal)}
+                          </strong>
+                          . En cuanto la flota asigne el costo del envío ($1–$3), aquí mismo se abrirán automáticamente
+                          {order.paymentMethod === 'efectivo'
+                            ? ' tu monto total exacto a pagar al recibir.'
+                            : ` los datos de ${PAYMENT_METHOD_LABELS[order.paymentMethod]} con el total completo (productos + delivery) para pagar y anotar tu referencia.`}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Unlocked Single-Account Payment Details automatically shown once fee is assigned */}
                   {!isQuoting && order.status !== 'cancelled' && (
-                    <div className="bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-xl p-4 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="rounded-xl overflow-hidden border-2 border-[#84CC16] bg-[#F7F4FF] shadow-sm shadow-[#131642]/10">
+                      <div className="bg-[#131642] px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Wallet className="w-4 h-4 text-[#2D3282] shrink-0" />
-                          <span className="text-xs font-bold text-[#131642]">
-                            Pago completo a una sola cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]})
+                          <Wallet className="w-4 h-4 text-[#C6FF00] shrink-0" />
+                          <span className="text-xs sm:text-sm font-bold">
+                            Paso 1 · Realizá el pago ({PAYMENT_METHOD_LABELS[order.paymentMethod]})
                           </span>
                         </div>
-                        <span className="font-mono text-sm font-bold text-[#365314]">
-                          Total: {formatMoney(order.totalAmount)} ({formatMoney(order.itemsSubtotal)} + {formatMoney(order.deliveryFee)} envío)
+                        <span className="font-mono text-sm font-extrabold text-[#C6FF00] tabular-nums">
+                          Total: {formatMoney(order.totalAmount)}
                         </span>
                       </div>
 
-                      {order.paymentMethod === 'efectivo' ? (
-                        <p className="text-xs text-[#2E2D59]">
-                          Abonás el total completo de <strong>{formatMoney(order.totalAmount)}</strong> en efectivo al recibir el pedido.
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          {getAccountDetail(order.paymentMethod) ? (
-                            <div className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
-                              <p className="text-xs text-[#1E225B] whitespace-pre-wrap break-words">
-                                {getAccountDetail(order.paymentMethod)}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleCopyAccount(
-                                    `${order.id}-${order.paymentMethod}`,
-                                    getAccountDetail(order.paymentMethod),
-                                  )
-                                }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-[#131642] text-white rounded-md hover:bg-[#131642] shrink-0"
-                              >
-                                {copiedKey === `${order.id}-${order.paymentMethod}` ? (
-                                  <>
-                                    <Check className="w-3 h-3 text-[#C6FF00]" />
-                                    Copiado
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3 h-3" />
-                                    Copiar datos
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          ) : (
-                            <p className="text-xs text-[#43426F]">
-                              Consultá los datos de {PAYMENT_METHOD_LABELS[order.paymentMethod]} por el chat o WhatsApp para completar el pago único.
+                      <div className="p-4 space-y-3">
+                        {/* Crystal-clear total math breakdown */}
+                        <div className="grid grid-cols-3 gap-2 text-center bg-[#ECFCCB] border border-[#BEF264] rounded-xl p-2.5 text-xs">
+                          <div>
+                            <p className="text-[#365314] text-[11px]">Productos</p>
+                            <p className="font-mono font-bold text-[#131642] text-sm tabular-nums">
+                              {formatMoney(order.itemsSubtotal)}
                             </p>
-                          )}
-
-                          {/* Show any other configured accounts in case customer prefers another option */}
-                          {operatorConfig && (
-                            <div className="flex flex-wrap gap-2 text-[11px] text-[#43426F]">
-                              {(['pago_movil', 'transferencia', 'zelle', 'binance'] as PaymentMethod[])
-                                .filter((m) => m !== order.paymentMethod && Boolean(getAccountDetail(m)))
-                                .map((altMethod) => (
-                                  <div
-                                    key={altMethod}
-                                    className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-md px-2.5 py-1.5"
-                                  >
-                                    <strong className="text-[#131642]">{PAYMENT_METHOD_LABELS[altMethod]}:</strong>{' '}
-                                    <span>{getAccountDetail(altMethod)}</span>
-                                  </div>
-                                ))}
-                            </div>
-                          )}
+                          </div>
+                          <div className="border-x border-[#BEF264]">
+                            <p className="text-[#365314] text-[11px]">Delivery</p>
+                            <p className="font-mono font-bold text-[#3F6212] text-sm tabular-nums">
+                              +{formatMoney(order.deliveryFee)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[#365314] text-[11px] font-semibold">Total a pagar</p>
+                            <p className="font-mono font-extrabold text-[#131642] text-sm tabular-nums">
+                              {formatMoney(order.totalAmount)}
+                            </p>
+                          </div>
                         </div>
-                      )}
 
-                      {operatorConfig?.paymentNotes && (
-                        <p className="text-[11px] text-[#131642]">{operatorConfig.paymentNotes}</p>
-                      )}
+                        {order.paymentMethod === 'efectivo' ? (
+                          <p className="text-xs text-[#2E2D59]">
+                            Abonás el total completo de{' '}
+                            <strong className="font-mono text-[#131642]">{formatMoney(order.totalAmount)}</strong>{' '}
+                            en efectivo al recibir el pedido.
+                          </p>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {getAccountDetail(order.paymentMethod) ? (
+                              <div className="bg-[#EDE7FF] border border-[#C4B5FD] rounded-xl p-3.5 space-y-2.5">
+                                <p className="text-xs sm:text-sm font-medium text-[#131642] whitespace-pre-wrap break-words leading-relaxed">
+                                  {getAccountDetail(order.paymentMethod)}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleCopyAccount(
+                                        `${order.id}-${order.paymentMethod}`,
+                                        getAccountDetail(order.paymentMethod),
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#131642] text-white rounded-lg hover:bg-[#1E225B] shrink-0"
+                                  >
+                                    {copiedKey === `${order.id}-${order.paymentMethod}` ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5 text-[#C6FF00]" />
+                                        Datos copiados
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3.5 h-3.5 text-[#C6FF00]" />
+                                        Copiar datos
+                                      </>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleCopyAccount(
+                                        `${order.id}-amount`,
+                                        String(order.totalAmount),
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#C6FF00] text-[#131642] rounded-lg hover:bg-[#D7FF47] shrink-0"
+                                  >
+                                    {copiedKey === `${order.id}-amount` ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        Monto copiado
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3.5 h-3.5" />
+                                        Copiar monto ({formatMoney(order.totalAmount)})
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-2">
+                                <p>
+                                  El administrador todavía no cargó los datos de{' '}
+                                  <strong>{PAYMENT_METHOD_LABELS[order.paymentMethod]}</strong> en Flota Moto.
+                                  Solicitalos por el chat de abajo o WhatsApp para completar tu pago de{' '}
+                                  <strong className="font-mono">{formatMoney(order.totalAmount)}</strong>.
+                                </p>
+                                {operatorConfig?.adminWhatsapp && (
+                                  <a
+                                    href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp, order)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bx-gradient-brand text-white font-semibold rounded-lg"
+                                  >
+                                    <MessageCircle className="w-3.5 h-3.5" />
+                                    Pedir datos por WhatsApp
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Show any other configured accounts in case customer prefers another option */}
+                            {operatorConfig && (
+                              <div className="flex flex-wrap gap-2 text-[11px] text-[#43426F]">
+                                {(['pago_movil', 'transferencia', 'zelle', 'binance'] as PaymentMethod[])
+                                  .filter((m) => m !== order.paymentMethod && Boolean(getAccountDetail(m)))
+                                  .map((altMethod) => (
+                                    <div
+                                      key={altMethod}
+                                      className="bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-md px-2.5 py-1.5"
+                                    >
+                                      <strong className="text-[#131642]">{PAYMENT_METHOD_LABELS[altMethod]}:</strong>{' '}
+                                      <span>{getAccountDetail(altMethod)}</span>
+                                    </div>
+                                  ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {operatorConfig?.paymentNotes && (
+                          <p className="text-[11px] text-[#131642]">{operatorConfig.paymentNotes}</p>
+                        )}
 
                       {/* In-App Payment Reference & Capture Uploader */}
                       {order.paymentMethod !== 'efectivo' && (
@@ -644,7 +738,7 @@ export function CustomerOrdersView({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-[#131642] flex items-center gap-1.5">
                               <Receipt className="w-3.5 h-3.5 text-[#3730A3]" />
-                              Anotar referencia y enviar capture en la aplicación
+                              Paso 2 · Anotá la referencia y subí tu capture
                             </span>
                             {(order.paymentReference || order.paymentReceiptPhoto) && (
                               <span className="text-[11px] font-semibold text-[#3F6212]">
@@ -775,6 +869,7 @@ export function CustomerOrdersView({
                           </a>
                         </div>
                       )}
+                      </div>
                     </div>
                   )}
 

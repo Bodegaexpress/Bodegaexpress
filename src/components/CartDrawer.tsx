@@ -7,6 +7,7 @@ import {
   Edit3,
   ExternalLink,
   LocateFixed,
+  Lock,
   LogIn,
   MapPin,
   MessageCircle,
@@ -854,48 +855,44 @@ export function CartDrawer({
                       ))}
                     </div>
 
-                    {operatorConfig && (
-                      <div className="mt-2.5 bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-lg p-3 text-xs text-[#2E2D59] space-y-1">
-                        {paymentMethod === 'pago_movil' && operatorConfig.pagoMovil && (
-                          <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#131642]">Pago Móvil:</strong> {operatorConfig.pagoMovil}
+                    <div className="mt-2.5 bg-[#EDE7FF] border border-[#C4B5FD] rounded-xl p-3.5 text-xs text-[#2E2D59] space-y-2">
+                      <div className="flex items-start gap-2.5">
+                        <span className="w-7 h-7 rounded-lg bg-[#131642] text-[#C6FF00] flex items-center justify-center shrink-0 mt-0.5">
+                          <Lock className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="space-y-1 min-w-0">
+                          <p className="font-bold text-[#131642]">
+                            {paymentMethod === 'efectivo'
+                              ? 'Monto final en efectivo al confirmar el delivery'
+                              : `Los datos de ${PAYMENT_METHOD_LABELS[paymentMethod]} aparecerán al confirmar el delivery`}
                           </p>
-                        )}
-                        {paymentMethod === 'transferencia' && operatorConfig.transferencia && (
-                          <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#131642]">Transferencia:</strong> {operatorConfig.transferencia}
+                          <p className="text-[11px] text-[#43426F] leading-relaxed">
+                            Ahora solo se registra tu compra de{' '}
+                            <strong className="font-mono text-[#131642] tabular-nums">
+                              {formatMoney(itemsSubtotal)}
+                            </strong>
+                            . Apenas la flota asigne el costo del envío ($1–$3), te mostraremos en{' '}
+                            <strong className="text-[#131642]">Mis Pedidos</strong> el total exacto
+                            (productos + delivery)
+                            {paymentMethod === 'efectivo'
+                              ? ' para pagar al recibir.'
+                              : ` junto con los datos de ${PAYMENT_METHOD_LABELS[paymentMethod]} para pagar y anotar la referencia.`}
                           </p>
-                        )}
-                        {paymentMethod === 'zelle' && operatorConfig.zelle && (
-                          <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#131642]">Zelle:</strong> {operatorConfig.zelle}
-                          </p>
-                        )}
-                        {paymentMethod === 'binance' && operatorConfig.binance && (
-                          <p className="whitespace-pre-wrap break-words">
-                            <strong className="text-[#131642]">Binance:</strong> {operatorConfig.binance}
-                          </p>
-                        )}
-                        {paymentMethod === 'efectivo' && (
-                          <p>Pagás el total completo en efectivo al recibir el pedido.</p>
-                        )}
-                        <p className="text-[11px] text-[#5B5988]">
-                          Apenas el administrador sume tu tarifa de envío ($1 a $3), pagarás el total completo a una sola cuenta.
-                        </p>
-                        {operatorConfig.adminWhatsapp && (
-                          <a
-                            href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 pt-1 text-[11px] font-semibold text-[#3F6212] hover:text-[#1E225B] underline underline-offset-2"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            Acordar envío por WhatsApp ({operatorConfig.adminWhatsapp})
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
+                        </div>
                       </div>
-                    )}
+                      {operatorConfig?.adminWhatsapp && (
+                        <a
+                          href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 pt-1 text-[11px] font-semibold text-[#3F6212] hover:text-[#1E225B] underline underline-offset-2"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          Dudas sobre el envío por WhatsApp ({operatorConfig.adminWhatsapp})
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
                   </div>
 
                   {/* Optional notes & chat reference (compact toggle for returning buyers) */}
