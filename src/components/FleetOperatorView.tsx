@@ -20,6 +20,7 @@ import {
   DollarSign,
   Edit3,
   ExternalLink,
+  FileSpreadsheet,
   Image as ImageIcon,
   LogIn,
   MapPin,
@@ -73,6 +74,7 @@ import {
   type StoreImageKey,
   type StorePrivateContact,
 } from '../types';
+import { FleetStatementTab } from './FleetStatementTab';
 import { OrderLocationChat } from './OrderLocationChat';
 
 interface FleetOperatorViewProps {
@@ -85,7 +87,7 @@ interface FleetOperatorViewProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onSignIn: () => Promise<void>;
-  initialSubTab?: 'dispatch' | 'stores' | 'payments';
+  initialSubTab?: 'dispatch' | 'statement' | 'stores' | 'payments';
   initialStoreId?: string | null;
 }
 
@@ -102,7 +104,7 @@ export function FleetOperatorView({
   initialSubTab = 'dispatch',
   initialStoreId = null,
 }: FleetOperatorViewProps) {
-  const [subTab, setSubTab] = useState<'dispatch' | 'stores' | 'payments'>(initialSubTab);
+  const [subTab, setSubTab] = useState<'dispatch' | 'statement' | 'stores' | 'payments'>(initialSubTab);
   const [orderFilter, setOrderFilter] = useState<'active' | 'all' | 'delivered'>('active');
   const [privateContacts, setPrivateContacts] = useState<Record<string, StorePrivateContact>>({});
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
@@ -914,6 +916,17 @@ export function FleetOperatorView({
             Despacho Moto ({activeOrders.length} activos)
           </button>
           <button
+            onClick={() => setSubTab('statement')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
+              subTab === 'statement'
+                ? 'bx-gradient-brand text-white shadow-xs'
+                : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
+            }`}
+          >
+            <FileSpreadsheet className={`w-3.5 h-3.5 ${subTab === 'statement' ? 'text-[#C6FF00]' : 'text-[#4D7C0F]'}`} />
+            Estado de Cuenta
+          </button>
+          <button
             onClick={() => setSubTab('stores')}
             className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
               subTab === 'stores'
@@ -1379,6 +1392,13 @@ export function FleetOperatorView({
             </div>
           )}
         </div>
+      ) : subTab === 'statement' ? (
+        /* SUB-TAB 2: DAILY BANK-STYLE RECONCILIATION STATEMENT (ADMIN ONLY) */
+        <FleetStatementTab
+          orders={orders}
+          stores={stores}
+          onOpenReceipt={(photoUrl) => setReceiptLightbox(photoUrl)}
+        />
       ) : subTab === 'payments' ? (
         /* SUB-TAB 3: WHATSAPP & UNIFIED PAYMENT ACCOUNTS */
         <div className="max-w-3xl bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-6 sm:p-8 shadow-xs">
