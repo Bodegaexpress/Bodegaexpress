@@ -15,6 +15,8 @@ import { CustomerOrdersView } from './components/CustomerOrdersView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FleetOperatorView } from './components/FleetOperatorView';
 import { MerchantPortalView } from './components/MerchantPortalView';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { StorefrontView } from './components/StorefrontView';
 import {
   auth,
@@ -569,6 +571,7 @@ function BarrioMotoApp() {
           </div>
 
           <div className="flex items-center gap-4">
+            <PWAInstallButton />
             {user ? (
               <button
                 type="button"
@@ -888,6 +891,8 @@ function BarrioMotoApp() {
         onClose={() => setAuthModalOpen(false)}
         onSignInGoogle={handleSignInGoogle}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }
