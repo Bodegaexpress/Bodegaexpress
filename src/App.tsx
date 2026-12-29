@@ -29,7 +29,7 @@ import {
   OperationType,
 } from './lib/firebase';
 import { playOrderAlertChime, triggerBrowserNotification } from './lib/notifications';
-import { roundWeightKg } from './lib/weightPricing';
+import { calculateLinePrice, roundWeightKg } from './lib/weightPricing';
 import {
   formatMoney,
   type AppView,
@@ -382,7 +382,9 @@ function BarrioMotoApp() {
     (acc, item) => acc + (Number.isInteger(item.quantity) && item.quantity >= 1 ? item.quantity : 1),
     0,
   );
-  const cartSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const cartSubtotal = Number(
+    cart.reduce((acc, item) => acc + calculateLinePrice(item.product.price, item.quantity), 0).toFixed(2),
+  );
   const activeAdminOrdersCount = useMemo(
     () => adminOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length,
     [adminOrders],

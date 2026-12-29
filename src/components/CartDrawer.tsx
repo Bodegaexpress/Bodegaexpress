@@ -250,7 +250,9 @@ export function CartDrawer({
 
   if (!isOpen) return null;
 
-  const itemsSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const itemsSubtotal = Number(
+    cart.reduce((acc, item) => acc + calculateLinePrice(item.product.price, item.quantity), 0).toFixed(2),
+  );
   const estimatedOtherAppMarkup = itemsSubtotal * 0.25;
 
   const handleShareGps = () => {
@@ -307,7 +309,7 @@ export function CartDrawer({
       return;
     }
     if (cleanSector.length < BLUEPRINT_LIMITS.SECTOR_MIN) {
-      setFormError('Indicá tu sector o barrio para que el administrador calcule tu tarifa ($1, $2 o $3).');
+      setFormError('Indicá tu sector o barrio para que el administrador calcule tu tarifa ($1, $2, $3 o $5).');
       return;
     }
     if (cleanAddress.length < BLUEPRINT_LIMITS.ADDRESS_MIN) {
@@ -795,7 +797,7 @@ export function CartDrawer({
 
                       <div>
                         <label className="block text-xs font-medium text-[#2E2D59] mb-1">
-                          Sector o zona (para asignar envío de $1, $2 o $3)
+                          Sector o zona (para asignar envío de $1, $2, $3 o $5)
                         </label>
                         <input
                           type="text"

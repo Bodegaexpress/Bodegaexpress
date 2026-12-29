@@ -193,7 +193,9 @@ export function StorefrontView({
       (acc, item) => acc + (Number.isInteger(item.quantity) && item.quantity >= 1 ? item.quantity : 1),
       0,
     );
-    const cartSubtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+    const cartSubtotal = Number(
+      cart.reduce((acc, item) => acc + calculateLinePrice(item.product.price, item.quantity), 0).toFixed(2),
+    );
     const hasCartInThisStore = cartCount > 0 && cartStoreId === selectedStore.id;
 
     return (
@@ -616,7 +618,7 @@ export function StorefrontView({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5 sm:gap-4 mb-4 sm:mb-5">
           <div>
             <p className="text-[11px] sm:text-xs font-semibold text-[#3F6212] mb-1">
-              Precios reales del local · 0% comisiones · Envío moto $1 – $3
+              Precios reales del local · 0% comisiones · Envío moto $1 – $5
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#131642] tracking-tight">
               Locales disponibles
@@ -1011,7 +1013,7 @@ export function StorefrontView({
                     <span className="text-[#43426F]">
                       Envío moto{' '}
                       <strong className="font-mono tabular-nums text-[#131642]">
-                        $1 – $3
+                        $1 – $5
                       </strong>
                     </span>
                     <span className="font-semibold text-[#2D3282] group-hover:text-[#4D7C0F] transition-colors">

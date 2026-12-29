@@ -988,7 +988,7 @@ export function FleetOperatorView({
               <span>
                 Tenés <strong>{quotingOrdersCount}</strong>{' '}
                 {quotingOrdersCount === 1 ? 'pedido nuevo esperando' : 'pedidos nuevos esperando'}{' '}
-                que revises el sector del cliente y agregues la comisión de envío ($1 a $3) al total.
+                que revises el sector del cliente y agregues la comisión de envío ($1 a $5) al total.
               </span>
             </div>
           )}
@@ -1387,7 +1387,7 @@ export function FleetOperatorView({
               Tu WhatsApp y cuentas para recibir el pago completo
             </h2>
             <p className="text-xs text-[#43426F] mt-1">
-              Cuando sumes tu comisión de envío ($1 a $3) al pedido, el cliente verá aquí el total completo para pagarlo a una misma cuenta tuya y podrá escribirte por WhatsApp.
+              Cuando sumes tu comisión de envío ($1 a $5) al pedido, el cliente verá aquí el total completo para pagarlo a una misma cuenta tuya y podrá escribirte por WhatsApp.
             </p>
           </div>
 

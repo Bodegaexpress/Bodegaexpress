@@ -386,7 +386,7 @@ export function CustomerOrdersView({
         </button>
       </div>
 
-      {justPlacedOrderCode && (
+      {justPlacedOrderCode && activeOrders.length > 0 && (
         <div className="mb-6 bg-[#ECFCCB] border border-[#BEF264] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-[#1A2E05]">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <CheckCircle2 className="w-5 h-5 text-[#4D7C0F] shrink-0" />
