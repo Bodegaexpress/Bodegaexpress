@@ -527,7 +527,7 @@ export function MerchantPortalView({
                   <div className="pt-4 border-t border-[#D6CCFF] flex flex-wrap items-center justify-end gap-3">
                     {order.status === 'quoting' && (
                       <span className="text-xs text-[#131642] bg-[#EDE7FF] border border-[#C4B5FD] px-3 py-1.5 rounded-lg">
-                        Esperando que Flota Moto asigne la tarifa de envío ($1–$3) al cliente
+                        Esperando que Flota Moto asigne la tarifa de envío ($1–$5) al cliente
                       </span>
                     )}
                     {order.status === 'new' && (

@@ -537,7 +537,7 @@ export function CustomerOrdersView({
                       <div className="flex justify-between text-[#43426F]">
                         <span>Envío en moto</span>
                         {isQuoting ? (
-                          <span className="font-medium text-[#2D3282]">Por asignar ($1–$3)</span>
+                          <span className="font-medium text-[#2D3282]">Por asignar ($1–$5)</span>
                         ) : (
                           <span className="font-mono tabular-nums text-[#3F6212] font-semibold">
                             {formatMoney(order.deliveryFee)}
@@ -578,7 +578,7 @@ export function CustomerOrdersView({
                           <strong className="font-mono text-[#131642] tabular-nums">
                             {formatMoney(order.itemsSubtotal)}
                           </strong>
-                          . En cuanto la flota asigne el costo del envío ($1–$3), aquí mismo se abrirán automáticamente
+                          . En cuanto la flota asigne el costo del envío ($1–$5), aquí mismo se abrirán automáticamente
                           {order.paymentMethod === 'efectivo'
                             ? ' tu monto total exacto a pagar al recibir.'
                             : ` los datos de ${PAYMENT_METHOD_LABELS[order.paymentMethod]} con el total completo (productos + delivery) para pagar y anotar tu referencia.`}

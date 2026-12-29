@@ -1216,7 +1216,7 @@ export function FleetOperatorView({
                       </div>
                     )}
 
-                    {/* Quote Assignment Box ($1, $2, $3 or custom) */}
+                    {/* Quote Assignment Box ($1, $2, $3, $5 or custom) */}
                     {(order.status === 'quoting' || order.status === 'new') && (
                       <div className="mb-4 bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="text-xs text-[#131642]">
@@ -1227,13 +1227,13 @@ export function FleetOperatorView({
                               : `Comisión asignada: ${formatMoney(order.deliveryFee)} · Total a tu cuenta: ${formatMoney(order.totalAmount)}`}
                           </p>
                           <p className="text-[#1E225B] mt-0.5">
-                            Productos {formatMoney(order.itemsSubtotal)} + envío ($1, $2 o $3). Con +$3 el cliente paga{' '}
-                            <strong className="font-mono">{formatMoney(order.itemsSubtotal + 3)}</strong> a tu cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]}).
+                            Productos {formatMoney(order.itemsSubtotal)} + envío ($1, $2, $3 o $5). Con +$5 el cliente paga{' '}
+                            <strong className="font-mono">{formatMoney(order.itemsSubtotal + 5)}</strong> a tu cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]}).
                           </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          {[1, 2, 3].map((feeOpt) => (
+                          {[1, 2, 3, 5].map((feeOpt) => (
                             <button
                               key={feeOpt}
                               type="button"

@@ -261,7 +261,7 @@ export function CustomerOnboardingScreen({
                     <p className="text-xs text-[#43426F] mt-0.5 leading-snug">
                       {gpsStatus === 'granted'
                         ? 'Tu punto GPS quedará guardado para ubicar al motorizado.'
-                        : 'Autorizá tu GPS para enviar el punto exacto de entrega y cotizar tu envío ($1–$3).'}
+                        : 'Autorizá tu GPS para enviar el punto exacto de entrega y cotizar tu envío ($1–$5).'}
                     </p>
                   </div>
                 </div>

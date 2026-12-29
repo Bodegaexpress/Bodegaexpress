@@ -245,7 +245,7 @@ export function StorefrontView({
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-[#131642]">
                 <Bike className="w-3.5 h-3.5 text-[#4D7C0F]" />
-                Envío $1–$3
+                Envío $1–$5
               </span>
               <span className="inline-flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-[#4D7C0F]" />

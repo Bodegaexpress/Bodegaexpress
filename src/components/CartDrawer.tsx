@@ -871,7 +871,7 @@ export function CartDrawer({
                             <strong className="font-mono text-[#131642] tabular-nums">
                               {formatMoney(itemsSubtotal)}
                             </strong>
-                            . Apenas la flota asigne el costo del envío ($1–$3), te mostraremos en{' '}
+                            . Apenas la flota asigne el costo del envío ($1–$5), te mostraremos en{' '}
                             <strong className="text-[#131642]">Mis Pedidos</strong> el total exacto
                             (productos + delivery)
                             {paymentMethod === 'efectivo'

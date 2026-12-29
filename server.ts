@@ -364,7 +364,7 @@ async function startServer() {
                 <span>Subtotal productos: <strong>${escapeHtml(formatMoney(itemsSubtotal))}</strong></span>
               </div>
               <div style="margin-top:4px;">
-                <span>Envío: <strong>${deliveryFee > 0 ? escapeHtml(formatMoney(deliveryFee)) : 'Pendiente por asignar ($1 - $3)'}</strong></span>
+                <span>Envío: <strong>${deliveryFee > 0 ? escapeHtml(formatMoney(deliveryFee)) : 'Pendiente por asignar ($1 - $5)'}</strong></span>
               </div>
               <div style="margin-top:6px;font-size:16px;color:#0369a1;">
                 <strong>Total: ${escapeHtml(formatMoney(totalAmount))}</strong>

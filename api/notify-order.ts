@@ -417,7 +417,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
           <div style="margin-top:16px;padding:12px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;">
             <div><span>Subtotal productos: <strong>${escapeHtml(formatMoney(itemsSubtotal))}</strong></span></div>
-            <div style="margin-top:4px;"><span>Envío: <strong>${deliveryFee > 0 ? escapeHtml(formatMoney(deliveryFee)) : 'Pendiente por asignar ($1 - $3)'}</strong></span></div>
+            <div style="margin-top:4px;"><span>Envío: <strong>${deliveryFee > 0 ? escapeHtml(formatMoney(deliveryFee)) : 'Pendiente por asignar ($1 - $5)'}</strong></span></div>
             <div style="margin-top:6px;font-size:16px;color:#0369a1;"><strong>Total: ${escapeHtml(formatMoney(totalAmount))}</strong></div>
           </div>
         </div>

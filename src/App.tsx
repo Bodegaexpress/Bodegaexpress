@@ -644,7 +644,7 @@ function BarrioMotoApp() {
                 </strong>{' '}
                 —{' '}
                 {liveAdminBanner.status === 'quoting'
-                  ? `Agregá envío ($1–$3) · Sector: ${liveAdminBanner.customerSector || liveAdminBanner.customerAddress}`
+                  ? `Agregá envío ($1–$5) · Sector: ${liveAdminBanner.customerSector || liveAdminBanner.customerAddress}`
                   : liveAdminBanner.status === 'ready'
                     ? 'Listo para retirar en tienda'
                     : 'Pedido confirmado'}
@@ -697,7 +697,7 @@ function BarrioMotoApp() {
               !activeCustomerOrders[0].paymentReceiptPhoto
                 ? ` ¡Delivery asignado (${formatMoney(activeCustomerOrders[0].deliveryFee)})! Total: ${formatMoney(activeCustomerOrders[0].totalAmount)} — Entrá para ver los datos de pago y anotar tu referencia.`
                 : activeCustomerOrders[0].status === 'quoting'
-                  ? ' Esperando tarifa de delivery ($1–$3) para mostrarte los datos de pago.'
+                  ? ' Esperando tarifa de delivery ($1–$5) para mostrarte los datos de pago.'
                   : ' Seguí el estado, tarifa y chat en vivo desde Mis Pedidos.'}
             </span>
             <button
