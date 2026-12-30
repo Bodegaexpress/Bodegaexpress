@@ -447,7 +447,10 @@ function BarrioMotoApp() {
         driverInitRef.current = true;
         setAvailableDriverOrders(list);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+      (err) => {
+        console.warn('Driver queue unavailable (verify firestore.rules are published):', err.message);
+        setAvailableDriverOrders([]);
+      },
     );
 
     const mineQ = query(collection(db, 'orders'), where('driverUid', '==', user.uid));
@@ -459,7 +462,10 @@ function BarrioMotoApp() {
           .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
         setMyDriverOrders(list);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+      (err) => {
+        console.warn('Driver assigned orders unavailable (verify firestore.rules are published):', err.message);
+        setMyDriverOrders([]);
+      },
     );
 
     return () => {

@@ -45,6 +45,7 @@ export function FleetDriversTab({ user, drivers, orders }: FleetDriversTabProps)
   const [phone, setPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [confirmDeleteEmail, setConfirmDeleteEmail] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
@@ -123,10 +124,14 @@ export function FleetDriversTab({ user, drivers, orders }: FleetDriversTabProps)
       setEmail('');
       setPhone('');
       setSuccessMsg(
-        `¡Listo! ${cleanName} ya puede entrar con ${cleanEmail} en la pestaña "Repartidores".`,
+        `¡Listo! ${cleanName} ya puede entrar con ${cleanEmail} en la pestaña "Repartidor".`,
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, `drivers/${cleanEmail}`);
+      try {
+        handleFirestoreError(err, OperationType.CREATE, `drivers/${cleanEmail}`);
+      } catch {
+        // Logged by handleFirestoreError
+      }
       setFormError('No se pudo guardar el repartidor. Revisá tu conexión y las reglas de Firebase.');
     } finally {
       setSaving(false);
@@ -134,22 +139,34 @@ export function FleetDriversTab({ user, drivers, orders }: FleetDriversTabProps)
   };
 
   const handleToggleActive = async (driver: Driver) => {
+    setActionError('');
     try {
       await updateDoc(doc(db, 'drivers', driver.email.toLowerCase()), {
         isActive: !driver.isActive,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `drivers/${driver.email.toLowerCase()}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `drivers/${driver.email.toLowerCase()}`);
+      } catch {
+        // Logged by handleFirestoreError
+      }
+      setActionError('No se pudo actualizar el estado del repartidor. Revisá tu conexión y las reglas de Firebase.');
     }
   };
 
   const handleDeleteDriver = async (driver: Driver) => {
+    setActionError('');
     try {
       await deleteDoc(doc(db, 'drivers', driver.email.toLowerCase()));
       setConfirmDeleteEmail(null);
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `drivers/${driver.email.toLowerCase()}`);
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `drivers/${driver.email.toLowerCase()}`);
+      } catch {
+        // Logged by handleFirestoreError
+      }
+      setActionError('No se pudo eliminar el acceso del repartidor. Revisá tu conexión y las reglas de Firebase.');
     }
   };
 
@@ -279,6 +296,12 @@ export function FleetDriversTab({ user, drivers, orders }: FleetDriversTabProps)
             Podés pausar o eliminar un acceso al instante
           </span>
         </div>
+
+        {actionError && (
+          <p className="mx-5 mt-3 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">
+            {actionError}
+          </p>
+        )}
 
         {drivers.length === 0 ? (
           <div className="p-10 text-center text-sm text-[#5B5988]">

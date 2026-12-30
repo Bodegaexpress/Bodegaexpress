@@ -399,7 +399,7 @@ export function CustomerOnboardingScreen({
 
                   {customerCoords && (
                     <a
-                      href={`https://maps.google.com/?q=${customerCoords}`}
+                      href={`https://maps.google.com/?q=${encodeURIComponent(customerCoords)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3F6212] hover:underline"

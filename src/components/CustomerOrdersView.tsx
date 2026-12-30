@@ -181,6 +181,7 @@ export function CustomerOrdersView({
       const targetOrders = group.orders.filter(
         (o) => o.status !== 'delivered' && o.status !== 'cancelled',
       );
+      if (targetOrders.length === 0) return;
       await Promise.all(
         targetOrders.map((o) =>
           updateDoc(doc(db, 'orders', o.id), {

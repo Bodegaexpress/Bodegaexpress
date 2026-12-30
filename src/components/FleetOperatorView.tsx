@@ -355,7 +355,11 @@ export function FleetOperatorView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      } catch {
+        // Logged by handleFirestoreError
+      }
     }
   };
 
@@ -392,7 +396,11 @@ export function FleetOperatorView({
 
       await batch.commit();
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      } catch {
+        // Logged by handleFirestoreError
+      }
     } finally {
       setAssigningFeeOrderId(null);
     }
@@ -406,7 +414,11 @@ export function FleetOperatorView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      } catch {
+        // Logged by handleFirestoreError
+      }
     }
   };
 
@@ -419,7 +431,11 @@ export function FleetOperatorView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      } catch {
+        // Logged by handleFirestoreError
+      }
     }
   };
 

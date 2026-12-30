@@ -409,7 +409,7 @@ service cloud.firestore {
         || (
           isActiveDriver()
           && (
-            existing().driverUid == request.auth.uid
+            ('driverUid' in existing() && existing().driverUid == request.auth.uid)
             || (
               existing().status in ['new', 'preparing', 'ready']
               && (!('driverUid' in existing()) || existing().driverUid == '')
@@ -516,7 +516,7 @@ service cloud.firestore {
               ||
               (
                 isActiveDriver()
-                && existing().driverUid == request.auth.uid
+                && ('driverUid' in existing() && existing().driverUid == request.auth.uid)
                 && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
                 && (
                   (existing().status in ['new', 'preparing', 'ready'] && incoming().status == 'on_the_way')
@@ -539,6 +539,7 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
             || (
               isActiveDriver()
+              && 'driverUid' in get(/databases/$(database)/documents/orders/$(orderId)).data
               && get(/databases/$(database)/documents/orders/$(orderId)).data.driverUid == request.auth.uid
             )
           );
@@ -549,6 +550,7 @@ service cloud.firestore {
           || (
             isActiveDriver()
             && exists(/databases/$(database)/documents/orders/$(orderId))
+            && 'driverUid' in get(/databases/$(database)/documents/orders/$(orderId)).data
             && get(/databases/$(database)/documents/orders/$(orderId)).data.driverUid == request.auth.uid
           )
         );
@@ -576,6 +578,7 @@ service cloud.firestore {
             ||
             (
               isActiveDriver()
+              && 'driverUid' in get(/databases/$(database)/documents/orders/$(orderId)).data
               && get(/databases/$(database)/documents/orders/$(orderId)).data.driverUid == request.auth.uid
               && incoming().customerId == get(/databases/$(database)/documents/orders/$(orderId)).data.customerId
               && incoming().senderRole == 'driver'

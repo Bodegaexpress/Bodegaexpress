@@ -46,6 +46,7 @@ export function ProductMediaModal({
   const [slideIndex, setSlideIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const swipeStartXRef = useRef<number | null>(null);
   const swipeStartYRef = useRef<number | null>(null);
@@ -59,12 +60,14 @@ export function ProductMediaModal({
     setSlideIndex(0);
     setZoom(1);
     setPan({ x: 0, y: 0 });
+    setIsDragging(false);
   }, [product?.id]);
 
   // Reset zoom/pan when switching slides
   useEffect(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
+    setIsDragging(false);
   }, [slideIndex]);
 
   // Keyboard navigation & Escape close
@@ -146,6 +149,7 @@ export function ProductMediaModal({
       panX: pan.x,
       panY: pan.y,
     };
+    setIsDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
 
@@ -162,6 +166,7 @@ export function ProductMediaModal({
 
   const handlePointerUp = () => {
     dragStartRef.current = null;
+    setIsDragging(false);
   };
 
   const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
@@ -306,7 +311,7 @@ export function ProductMediaModal({
               referrerPolicy="no-referrer"
               style={{
                 transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-                transition: dragStartRef.current ? 'none' : 'transform 200ms ease-out',
+                transition: isDragging ? 'none' : 'transform 200ms ease-out',
               }}
               className="max-h-full max-w-full object-contain rounded-2xl shadow-2xl"
             />

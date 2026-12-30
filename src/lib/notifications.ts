@@ -112,7 +112,7 @@ export function buildWhatsAppAdminCoordUrl(adminPhone: string, order?: Order): s
     `Dirección: ${order.customerAddress}`,
   ];
   if (order.customerCoords) {
-    lines.push(`GPS: https://maps.google.com/?q=${order.customerCoords}`);
+    lines.push(`GPS: https://maps.google.com/?q=${encodeURIComponent(order.customerCoords)}`);
   }
   if (order.status === 'quoting') {
     lines.push(`Subtotal productos: *${formatMoney(order.itemsSubtotal)}* (${paymentLabel}).`);

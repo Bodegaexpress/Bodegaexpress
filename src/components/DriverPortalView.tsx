@@ -218,12 +218,28 @@ export function DriverPortalView({
       const batch = writeBatch(db);
       const now = serverTimestamp();
 
+      let updatedCount = 0;
+
       for (const order of groupOrders) {
         if (order.status === 'delivered' || order.status === 'cancelled') continue;
+        if (
+          nextStatus === 'on_the_way' &&
+          !['new', 'preparing', 'ready'].includes(order.status)
+        ) {
+          continue;
+        }
+        if (nextStatus === 'delivered' && order.status !== 'on_the_way') {
+          continue;
+        }
         batch.update(doc(db, 'orders', order.id), {
           status: nextStatus,
           updatedAt: now,
         });
+        updatedCount += 1;
+      }
+
+      if (updatedCount === 0) {
+        return;
       }
 
       await batch.commit();
@@ -407,7 +423,7 @@ export function DriverPortalView({
               {myActiveGroups.map((group) => {
                 const primary = group.primaryOrder;
                 const meta = ORDER_STATUS_META[primary.status];
-                const isOnWay = group.orders.some((o) => o.status === 'on_the_way');
+                const isOnWay = group.orders.every((o) => o.status === 'on_the_way');
                 const isCash = primary.paymentMethod === 'efectivo';
                 const displayOrder: Order = group.isMultiStore
                   ? {

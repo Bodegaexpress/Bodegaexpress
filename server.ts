@@ -410,7 +410,7 @@ async function startServer() {
       customerPhone ? `Teléfono / WhatsApp: ${customerPhone}` : '',
       customerSector ? `Sector: ${customerSector}` : '',
       customerAddress ? `Dirección: ${customerAddress}` : '',
-      customerCoords ? `GPS: https://maps.google.com/?q=${customerCoords}` : '',
+      customerCoords ? `GPS: https://maps.google.com/?q=${encodeURIComponent(customerCoords)}` : '',
       paymentMethod ? `Método de pago: ${paymentMethod}` : '',
       paymentReference ? `Referencia de pago: ${paymentReference}` : '',
       hasReceiptCapture ? `Capture adjunto: Sí (ver en Flota Moto)` : '',
