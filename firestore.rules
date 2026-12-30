@@ -217,11 +217,12 @@ service cloud.firestore {
 
     function isValidDriver(data) {
       return data.keys().hasAll(['name', 'email', 'phone', 'isActive', 'addedBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'email', 'phone', 'isActive', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'phone', 'isActive', 'isOnline', 'addedBy', 'createdAt', 'updatedAt'])
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
         && isValidEmailId(data.email)
         && data.phone is string && data.phone.size() <= 30
         && data.isActive is bool
+        && (!('isOnline' in data) || data.isOnline is bool)
         && isValidId(data.addedBy)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -258,13 +259,25 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidEmailId(driverEmail)
-        && isAdmin()
+        && isVerified()
         && isValidDriver(incoming())
         && incoming().email == existing().email
         && incoming().addedBy == existing().addedBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'isActive', 'updatedAt']);
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'isActive', 'isOnline', 'updatedAt'])
+          )
+          ||
+          (
+            request.auth.token.email.lower() == driverEmail
+            && existing().isActive == true
+            && incoming().isOnline is bool
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isOnline', 'updatedAt'])
+          )
+        );
       allow delete: if isValidEmailId(driverEmail) && isAdmin();
     }
 

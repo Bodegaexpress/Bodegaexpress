@@ -116,6 +116,7 @@ export function FleetDriversTab({ user, drivers, orders }: FleetDriversTabProps)
         email: cleanEmail,
         phone: cleanPhone,
         isActive: true,
+        isOnline: true,
         addedBy: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -336,8 +337,17 @@ export function FleetDriversTab({ user, drivers, orders }: FleetDriversTabProps)
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
-                        {driver.isActive ? 'Activo' : 'Pausado'}
+                        {driver.isActive ? 'Autorizado' : 'Pausado'}
                       </span>
+                      {driver.isActive && (
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            driver.isOnline !== false ? 'text-[#3F6212]' : 'text-[#5B5988]'
+                          }`}
+                        >
+                          · {driver.isOnline !== false ? 'En turno' : 'Fuera de turno'}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 text-xs text-[#43426F]">

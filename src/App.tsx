@@ -163,6 +163,7 @@ function BarrioMotoApp() {
   const isActiveDriver = Boolean(
     user && isEmailVerified && driverProfile && driverProfile.isActive,
   );
+  const isDriverOnline = isActiveDriver && driverProfile?.isOnline !== false;
 
   // Automatically route authorized drivers straight to the Driver Portal if they land on 'fleet'
   useEffect(() => {
@@ -454,7 +455,7 @@ function BarrioMotoApp() {
           .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
 
         const unassigned = list.filter((o) => !o.driverUid || o.driverUid === '');
-        if (driverInitRef.current) {
+        if (driverInitRef.current && isDriverOnline) {
           for (const ord of unassigned) {
             if (!seenDriverOrderIdsRef.current.has(ord.id)) {
               if (soundEnabled) playOrderAlertChime('new_order');
@@ -494,7 +495,7 @@ function BarrioMotoApp() {
       unsubAvail();
       unsubMine();
     };
-  }, [authReady, user, isActiveDriver, soundEnabled]);
+  }, [authReady, user, isActiveDriver, isDriverOnline, soundEnabled]);
 
   const handleSignInGoogle = async () => {
     try {
@@ -545,10 +546,12 @@ function BarrioMotoApp() {
   );
   const driverBadgeCount = useMemo(() => {
     if (!isActiveDriver) return 0;
-    const avail = availableDriverOrders.filter((o) => !o.driverUid || o.driverUid === '').length;
+    const avail = isDriverOnline
+      ? availableDriverOrders.filter((o) => !o.driverUid || o.driverUid === '').length
+      : 0;
     const mine = myDriverOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length;
     return avail + mine;
-  }, [isActiveDriver, availableDriverOrders, myDriverOrders]);
+  }, [isActiveDriver, isDriverOnline, availableDriverOrders, myDriverOrders]);
   const activeCustomerOrders = useMemo(
     () => customerOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)),
     [customerOrders],

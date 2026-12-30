@@ -140,6 +140,7 @@ export interface Driver {
   email: string;
   phone: string;
   isActive: boolean;
+  isOnline?: boolean;
   addedBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;

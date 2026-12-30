@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { type User } from 'firebase/auth';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import {
   Bell,
   Bike,
@@ -14,6 +14,7 @@ import {
   MessageCircle,
   Navigation,
   Phone,
+  Power,
   ShieldAlert,
   Store as StoreIcon,
   Volume2,
@@ -83,6 +84,7 @@ export function DriverPortalView({
   const [signInError, setSignInError] = useState('');
   const [actionGroupKey, setActionGroupKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
+  const [togglingOnline, setTogglingOnline] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => toLocalDateKey(new Date()));
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
     typeof window !== 'undefined' && 'Notification' in window
@@ -178,6 +180,33 @@ export function DriverPortalView({
       } else {
         setSignInError(`No se pudo iniciar sesión${code ? ` (${code})` : ''}.`);
       }
+    }
+  };
+
+  const isDriverOnline = driverProfile?.isOnline !== false;
+
+  const handleToggleOnline = async () => {
+    if (!user || !driverProfile || !driverProfile.isActive) return;
+    setActionError('');
+    setTogglingOnline(true);
+    const nextOnline = !isDriverOnline;
+    const emailKey = driverProfile.email.toLowerCase();
+    try {
+      await updateDoc(doc(db, 'drivers', emailKey), {
+        isOnline: nextOnline,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `drivers/${emailKey}`);
+      } catch {
+        // Logged above
+      }
+      setActionError(
+        'No se pudo cambiar tu estado de turno. Verificá tu conexión y que las reglas de Firebase estén publicadas.',
+      );
+    } finally {
+      setTogglingOnline(false);
     }
   };
 
@@ -384,21 +413,56 @@ export function DriverPortalView({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-10 animate-bx-enter space-y-6">
       {/* Driver Header */}
-      <div className="bg-[#131642] text-white rounded-2xl p-5 sm:p-6 border border-[#2D3282] flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div
+        className={`text-white rounded-2xl p-5 sm:p-6 border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors duration-200 ${
+          isDriverOnline
+            ? 'bg-[#131642] border-[#2D3282]'
+            : 'bg-[#1E2240] border-[#4B507A]'
+        }`}
+      >
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6FF00] flex items-center gap-1.5">
+          <p
+            className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+              isDriverOnline ? 'text-[#C6FF00]' : 'text-[#C4B5FD]'
+            }`}
+          >
             <Bike className="w-3.5 h-3.5" />
-            Repartidor activo · {driverProfile.name}
+            {isDriverOnline
+              ? `Activo en turno · ${driverProfile.name}`
+              : `Inactivo (fuera de turno) · ${driverProfile.name}`}
           </p>
           <h1 className="font-display text-xl sm:text-2xl font-extrabold mt-1">
-            Envíos disponibles y mi turno
+            {isDriverOnline
+              ? 'Envíos disponibles y mi turno'
+              : 'Estás fuera de turno'}
           </h1>
           <p className="text-xs text-[#D6CEFF] mt-1">
-            Solo ves los pedidos listos para aceptar y tus propias entregas del día.
+            {isDriverOnline
+              ? 'Solo ves los pedidos listos para aceptar y tus propias entregas del día.'
+              : 'No recibirás alertas ni nuevos pedidos hasta que vuelvas a activarte.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={togglingOnline}
+            onClick={() => void handleToggleOnline()}
+            aria-pressed={isDriverOnline}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-extrabold rounded-lg transition-all active:scale-[0.98] disabled:opacity-60 shadow-sm whitespace-nowrap shrink-0 ${
+              isDriverOnline
+                ? 'bg-[#C6FF00] hover:bg-[#D7FF47] text-[#131642]'
+                : 'bg-[#2E3466] hover:bg-[#3B4280] text-white border border-[#6E76B8]'
+            }`}
+          >
+            <Power className="w-3.5 h-3.5" />
+            {togglingOnline
+              ? 'Actualizando...'
+              : isDriverOnline
+                ? 'Activo · Desactivar'
+                : 'Inactivo · Activarme'}
+          </button>
+
           <button
             type="button"
             onClick={onToggleSound}
@@ -426,9 +490,11 @@ export function DriverPortalView({
       {/* Quick Worker Counters */}
       <div className="grid grid-cols-3 bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl divide-x divide-[#D6CCFF] shadow-xs text-center">
         <div className="p-4">
-          <p className="text-[11px] text-[#5B5988]">Disponibles</p>
+          <p className="text-[11px] text-[#5B5988]">
+            {isDriverOnline ? 'Disponibles' : 'En pausa'}
+          </p>
           <p className="font-mono text-2xl font-extrabold text-[#131642] tabular-nums">
-            {unassignedGroups.length}
+            {isDriverOnline ? unassignedGroups.length : '—'}
           </p>
         </div>
         <div className="p-4">
@@ -456,7 +522,7 @@ export function DriverPortalView({
               : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
           }`}
         >
-          Pedidos ({unassignedGroups.length + myActiveGroups.length})
+          Pedidos ({(isDriverOnline ? unassignedGroups.length : 0) + myActiveGroups.length})
         </button>
         <button
           type="button"
@@ -689,10 +755,32 @@ export function DriverPortalView({
           <section className="space-y-3">
             <h2 className="font-display text-base font-bold text-[#131642] flex items-center gap-2">
               <Hand className="w-4 h-4 text-[#2D3282]" />
-              Pedidos disponibles para aceptar ({unassignedGroups.length})
+              {isDriverOnline
+                ? `Pedidos disponibles para aceptar (${unassignedGroups.length})`
+                : 'Pedidos disponibles (en pausa)'}
             </h2>
 
-            {unassignedGroups.length === 0 ? (
+            {!isDriverOnline ? (
+              <div className="bg-[#F7F4FF] border border-[#C4B5FD] rounded-2xl p-8 sm:p-10 text-center space-y-3">
+                <Power className="w-9 h-9 text-[#5B5988] mx-auto" />
+                <p className="font-semibold text-[#131642]">Estás marcado como inactivo</p>
+                <p className="text-xs text-[#43426F] max-w-md mx-auto">
+                  Mientras estés fuera de turno no recibirás alertas ni verás la cola de nuevos envíos.
+                  {myActiveGroups.length > 0
+                    ? ' Tus envíos ya aceptados siguen arriba para que puedas completarlos.'
+                    : ''}
+                </p>
+                <button
+                  type="button"
+                  disabled={togglingOnline}
+                  onClick={() => void handleToggleOnline()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C6FF00] hover:bg-[#D7FF47] text-[#131642] text-xs font-extrabold rounded-lg shadow-sm transition-all disabled:opacity-60"
+                >
+                  <Power className="w-3.5 h-3.5" />
+                  {togglingOnline ? 'Activando...' : 'Activarme y ver pedidos'}
+                </button>
+              </div>
+            ) : unassignedGroups.length === 0 ? (
               <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center text-sm text-[#5B5988]">
                 <Bike className="w-9 h-9 text-[#8B7CE8] mx-auto mb-2" />
                 <p className="font-semibold text-[#131642]">No hay pedidos libres ahora mismo</p>
