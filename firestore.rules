@@ -311,7 +311,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['merchantUid', 'updatedAt'])
             && incoming().merchantUid == request.auth.uid
             && exists(/databases/$(database)/documents/stores/$(storeId)/private/contact)
-            && get(/databases/$(database)/documents/stores/$(storeId)/private/contact).data.merchantEmail == request.auth.token.email
+            && get(/databases/$(database)/documents/stores/$(storeId)/private/contact).data.merchantEmail == request.auth.token.email.lower()
           )
           ||
           (
@@ -325,10 +325,10 @@ service cloud.firestore {
 
       match /private/{docId} {
         allow get: if isValidId(storeId) && isValidId(docId) && isVerified() && (
-          isAdmin() || existing().merchantEmail == request.auth.token.email
+          isAdmin() || existing().merchantEmail == request.auth.token.email.lower()
         );
         allow list: if isBootstrappedAdmin() || (
-          isVerified() && resource.data.merchantEmail == request.auth.token.email
+          isVerified() && resource.data.merchantEmail == request.auth.token.email.lower()
         );
         allow create: if isValidId(storeId) && isValidId(docId)
           && isAdmin()
@@ -350,10 +350,10 @@ service cloud.firestore {
 
     match /merchantLinks/{storeId} {
       allow get: if isValidId(storeId) && isVerified() && (
-        isAdmin() || existing().merchantEmail == request.auth.token.email
+        isAdmin() || existing().merchantEmail == request.auth.token.email.lower()
       );
       allow list: if isBootstrappedAdmin() || (
-        isVerified() && resource.data.merchantEmail == request.auth.token.email
+        isVerified() && resource.data.merchantEmail == request.auth.token.email.lower()
       );
       allow create: if isValidId(storeId)
         && isAdmin()
@@ -403,7 +403,9 @@ service cloud.firestore {
           ||
           (
             get(/databases/$(database)/documents/stores/$(existing().storeId)).data.merchantUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['inStock', 'price', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'unit', 'price', 'imageKey', 'customPhoto', 'inStock', 'isActive', 'updatedAt'
+            ])
           )
         );
 
@@ -417,7 +419,7 @@ service cloud.firestore {
         || (existing().merchantUid != '' && existing().merchantUid == request.auth.uid)
         || (
           exists(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact)
-          && get(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact).data.merchantEmail == request.auth.token.email
+          && get(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact).data.merchantEmail == request.auth.token.email.lower()
         )
         || (
           isActiveDriver()
@@ -486,7 +488,7 @@ service cloud.firestore {
                   (existing().merchantUid != '' && existing().merchantUid == request.auth.uid)
                   || (
                     exists(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact)
-                    && get(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact).data.merchantEmail == request.auth.token.email
+                    && get(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact).data.merchantEmail == request.auth.token.email.lower()
                   )
                 )
                 && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'merchantNotified', 'updatedAt'])

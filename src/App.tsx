@@ -79,6 +79,9 @@ function readStoredActiveView(): AppView {
       if (vista === 'repartidor' || vista === 'driver') {
         return 'driver';
       }
+      if (vista === 'comercio' || vista === 'merchant') {
+        return 'merchant';
+      }
     }
     const raw = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY);
     if (
@@ -991,6 +994,8 @@ function BarrioMotoApp() {
             products={products}
             adminOrders={adminOrders}
             onSignIn={handleSignInGoogle}
+            onOpenAuth={handleOpenAuth}
+            onRefreshVerification={handleRefreshVerification}
           />
         )}
 

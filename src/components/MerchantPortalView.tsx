@@ -36,6 +36,8 @@ import {
   type Product,
   type Store,
 } from '../types';
+import { EmailVerificationNotice } from './EmailVerificationNotice';
+import { MerchantProductsTab } from './MerchantProductsTab';
 
 interface MerchantPortalViewProps {
   user: User | null;
@@ -44,6 +46,8 @@ interface MerchantPortalViewProps {
   products: Product[];
   adminOrders: Order[];
   onSignIn: () => Promise<void>;
+  onOpenAuth?: (mode: 'login' | 'register') => void;
+  onRefreshVerification?: () => Promise<void>;
 }
 
 export function MerchantPortalView({
@@ -53,6 +57,8 @@ export function MerchantPortalView({
   products,
   adminOrders,
   onSignIn,
+  onOpenAuth,
+  onRefreshVerification,
 }: MerchantPortalViewProps) {
   const [linkedStoreId, setLinkedStoreId] = useState<string | null>(null);
   const [selectedAdminStoreId, setSelectedAdminStoreId] = useState<string>('');
@@ -68,6 +74,8 @@ export function MerchantPortalView({
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'orders' | 'stock'>('orders');
   const [signInError, setSignInError] = useState('');
+  const [linkError, setLinkError] = useState('');
+  const [claimError, setClaimError] = useState('');
   const seenOrderIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotLoadedRef = useRef(false);
 
@@ -75,6 +83,7 @@ export function MerchantPortalView({
   useEffect(() => {
     if (!user || !user.email || !user.emailVerified || isAdmin) {
       setLinkedStoreId(null);
+      setLinkError('');
       return;
     }
 
@@ -86,6 +95,7 @@ export function MerchantPortalView({
     const unsub = onSnapshot(
       q,
       (snap) => {
+        setLinkError('');
         if (!snap.empty) {
           const link = snap.docs[0].data() as { storeId: string };
           setLinkedStoreId(link.storeId);
@@ -93,7 +103,11 @@ export function MerchantPortalView({
           setLinkedStoreId(null);
         }
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'merchantLinks'),
+      (err) => {
+        console.warn('Merchant link lookup failed:', err.message);
+        setLinkedStoreId(null);
+        setLinkError('No se pudo verificar el acceso de tu comercio. Verificá tu conexión y las reglas de Firebase.');
+      },
     );
 
     return () => unsub();
@@ -115,6 +129,7 @@ export function MerchantPortalView({
   // Claim merchantUid on the store automatically or via button if needed
   const handleClaimStore = async () => {
     if (!user || !activeStore || activeStore.merchantUid === user.uid) return;
+    setClaimError('');
     setClaimingStore(true);
     try {
       await updateDoc(doc(db, 'stores', activeStore.id), {
@@ -122,7 +137,14 @@ export function MerchantPortalView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `stores/${activeStore.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `stores/${activeStore.id}`);
+      } catch {
+        // Logged above
+      }
+      setClaimError(
+        'No se pudo vincular tu local. Verificá tu conexión y que las reglas de Firebase estén publicadas.',
+      );
     } finally {
       setClaimingStore(false);
     }
@@ -220,18 +242,11 @@ export function MerchantPortalView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `stores/${activeStore.id}`);
-    }
-  };
-
-  const handleToggleProductStock = async (product: Product) => {
-    try {
-      await updateDoc(doc(db, 'products', product.id), {
-        inStock: !product.inStock,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `products/${product.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `stores/${activeStore.id}`);
+      } catch {
+        // Logged above
+      }
     }
   };
 
@@ -265,21 +280,44 @@ export function MerchantPortalView({
             Panel para Comercios Adheridos
           </h1>
           <p className="text-sm text-[#43426F] max-w-md mx-auto mb-6">
-            Ingresá con el correo de Google registrado para tu bodega o verdulería y recibí alertas en vivo cuando entra un pedido para la moto.
+            Ingresá con el correo registrado para tu negocio y administrá tus artículos, precios, fotos y pedidos en vivo.
           </p>
           {signInError && (
             <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 max-w-md mx-auto mb-4 text-left leading-relaxed">
               {signInError}
             </p>
           )}
-          <button
-            onClick={() => void handleMerchantGoogleSignIn()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
-          >
-            <LogIn className="w-4 h-4" />
-            Ingresar con Google
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handleMerchantGoogleSignIn()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
+            >
+              <LogIn className="w-4 h-4" />
+              Ingresar con Google
+            </button>
+            {onOpenAuth && (
+              <button
+                type="button"
+                onClick={() => onOpenAuth('login')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-[#C4B5FD] text-[#131642] text-sm font-semibold rounded-lg hover:bg-[#EDE7FF] transition-colors"
+              >
+                Ingresar con correo
+              </button>
+            )}
+          </div>
         </div>
+      </div>
+    );
+  }
+
+  if (!user.emailVerified && onRefreshVerification) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 animate-bx-enter">
+        <EmailVerificationNotice
+          user={user}
+          onRefreshVerification={onRefreshVerification}
+        />
       </div>
     );
   }
@@ -287,13 +325,17 @@ export function MerchantPortalView({
   if (!isAdmin && !activeStore) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
-        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
-          <StoreIcon className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
-          <h1 className="font-display text-xl font-bold text-[#131642] mb-2">
-            Tu correo ({user.email}) aún no está vinculado a un comercio
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5 space-y-3">
+          <StoreIcon className="w-10 h-10 text-[#8B7CE8] mx-auto" />
+          <h1 className="font-display text-xl font-bold text-[#131642]">
+            {linkError
+              ? 'No pudimos validar el acceso de tu negocio'
+              : `Tu correo (${user.email}) aún no está vinculado a un comercio`}
           </h1>
           <p className="text-sm text-[#43426F] max-w-md mx-auto">
-            Pedile al coordinador de BODEGA EXPRESS que registre este correo en la ficha privada de tu local dentro de Flota Moto para recibir los pedidos automáticamente.
+            {linkError
+              ? linkError
+              : 'Pedile al dueño de BODEGA EXPRESS que registre exactamente este correo en la ficha de tu negocio dentro de Flota Moto para gestionar tus artículos y recibir pedidos.'}
           </p>
         </div>
       </div>
@@ -309,9 +351,15 @@ export function MerchantPortalView({
             Vincular {activeStore.name} a tu cuenta
           </h1>
           <p className="text-sm text-[#43426F] max-w-md mx-auto mb-6">
-            Confirmá la vinculación por única vez para recibir alertas sonoras y pedidos en vivo de tu local.
+            Confirmá la vinculación por única vez para administrar los productos, precios y fotos de tu local y recibir pedidos en vivo.
           </p>
+          {claimError && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 max-w-md mx-auto mb-4">
+              {claimError}
+            </p>
+          )}
           <button
+            type="button"
             onClick={() => void handleClaimStore()}
             disabled={claimingStore}
             className="px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all disabled:opacity-50"
@@ -441,7 +489,7 @@ export function MerchantPortalView({
               : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
           }`}
         >
-          Control de stock ({storeProducts.length})
+          Mis productos ({storeProducts.length})
         </button>
       </div>
 
@@ -561,45 +609,13 @@ export function MerchantPortalView({
             })}
           </div>
         )
-      ) : (
-        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#D6CCFF] bg-[#EDE7FF]/70 text-xs font-semibold text-[#131642]">
-                  <th className="py-3 px-4">Producto</th>
-                  <th className="py-3 px-4">Presentación</th>
-                  <th className="py-3 px-4 text-right">Precio</th>
-                  <th className="py-3 px-4 text-right">Disponibilidad</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E3DBFF] text-sm">
-                {storeProducts.map((product) => (
-                  <tr key={product.id} className="hover:bg-[#EDE7FF]/40">
-                    <td className="py-3 px-4 font-medium text-[#131642]">{product.name}</td>
-                    <td className="py-3 px-4 text-[#5B5988]">{product.unit}</td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#131642]">
-                      {formatMoney(product.price)}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => void handleToggleProductStock(product)}
-                        className={`px-3 py-1 rounded-md text-xs font-semibold border transition-colors ${
-                          product.inStock
-                            ? 'bg-[#ECFCCB] text-[#365314] border-[#BEF264] hover:bg-[#D9F99D]'
-                            : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
-                        }`}
-                      >
-                        {product.inStock ? 'En stock' : 'Sin stock'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      ) : activeStore ? (
+        <MerchantProductsTab
+          store={activeStore}
+          products={storeProducts}
+          user={user}
+        />
+      ) : null}
     </div>
   );
 }

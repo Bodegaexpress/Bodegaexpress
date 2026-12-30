@@ -161,6 +161,7 @@ export function FleetOperatorView({
   const [merchantEmail, setMerchantEmail] = useState('');
   const [savingStore, setSavingStore] = useState(false);
   const [storeFormError, setStoreFormError] = useState('');
+  const [copiedMerchantStoreId, setCopiedMerchantStoreId] = useState<string | null>(null);
 
   // Add / Edit Product form state
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -1904,28 +1905,87 @@ export function FleetOperatorView({
                     </div>
                   )}
 
-                  {privateContacts[selectedStore.id] && (
-                    <div className="pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                      <div>
-                        <span className="text-slate-400 block">Encargado en tienda</span>
-                        <span className="font-medium text-[#131642]">
-                          {privateContacts[selectedStore.id].merchantName}
-                        </span>
+                  {privateContacts[selectedStore.id] && (() => {
+                    const contact = privateContacts[selectedStore.id];
+                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                    const inviteMsg = [
+                      `Hola ${contact.merchantName || selectedStore.name}, ya te di acceso para administrar *${selectedStore.name}* en *BODEGA EXPRESS*.`,
+                      ``,
+                      `1. Entrá aquí: ${origin}/?vista=comercio`,
+                      `2. Iniciá sesión con tu correo: ${contact.merchantEmail}`,
+                      ``,
+                      `Desde ahí podrás agregar artículos, tomar fotos, cambiar precios, actualizar stock y recibir pedidos en vivo de tu negocio.`,
+                    ].join('\n');
+                    const phoneDigits = (contact.merchantPhone || '').replace(/[^\d]/g, '');
+                    return (
+                      <div className="pt-4 space-y-3 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <div>
+                            <span className="text-slate-400 block">Encargado en tienda</span>
+                            <span className="font-medium text-[#131642]">
+                              {contact.merchantName}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block">WhatsApp de avisos</span>
+                            <span className="font-mono font-medium text-[#131642]">
+                              {contact.merchantPhone}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block">Correo Panel Comercio</span>
+                            <span className="font-medium text-[#131642] truncate block">
+                              {contact.merchantEmail || 'Sin correo asignado'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {contact.merchantEmail && (
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#D6CCFF]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(inviteMsg).then(() => {
+                                  setCopiedMerchantStoreId(selectedStore.id);
+                                  window.setTimeout(() => {
+                                    setCopiedMerchantStoreId((prev) =>
+                                      prev === selectedStore.id ? null : prev,
+                                    );
+                                  }, 2200);
+                                }).catch(() => {});
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#EDE7FF] transition-colors"
+                            >
+                              {copiedMerchantStoreId === selectedStore.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-[#3F6212]" />
+                                  Invitación copiada
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5 text-[#2D3282]" />
+                                  Copiar acceso para el negocio
+                                </>
+                              )}
+                            </button>
+
+                            {phoneDigits && (
+                              <a
+                                href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(inviteMsg)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#ECFCCB] text-[#365314] border border-[#BEF264] rounded-lg hover:bg-[#D9F99D] transition-colors"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                Enviar acceso por WhatsApp
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <div>
-                        <span className="text-slate-400 block">WhatsApp de avisos</span>
-                        <span className="font-mono font-medium text-[#131642]">
-                          {privateContacts[selectedStore.id].merchantPhone}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 block">Google Panel Comercio</span>
-                        <span className="font-medium text-[#131642] truncate block">
-                          {privateContacts[selectedStore.id].merchantEmail || 'Sin correo asignado'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
                 {/* Batch Multi-Photo Product Uploader */}
