@@ -18,7 +18,11 @@ let dbInstance: Firestore;
 try {
   dbInstance = initializeFirestore(
     app,
-    { experimentalForceLongPolling: true },
+    {
+      experimentalForceLongPolling: true,
+      experimentalLongPollingOptions: { timeoutSeconds: 15 },
+      ignoreUndefinedProperties: true,
+    },
     firestoreDatabaseId || undefined,
   );
 } catch {
