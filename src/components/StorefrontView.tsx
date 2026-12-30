@@ -15,7 +15,6 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import {
-  ASSET_IMAGES,
   formatMoney,
   PRODUCT_CATEGORY_LABELS,
   STORE_CATEGORY_LABELS,
@@ -34,6 +33,7 @@ import {
 } from '../lib/weightPricing';
 import { ProductMediaModal } from './ProductMediaModal';
 import { ProductVisual, StoreCoverImage } from './ProductVisual';
+import { PromoShowcaseCarousel } from './PromoShowcaseCarousel';
 import { WeightPickerModal } from './WeightPickerModal';
 
 interface StorefrontViewProps {
@@ -990,50 +990,8 @@ export function StorefrontView({
         )}
       </section>
 
-      {/* Secondary Informational Banner placed BELOW stores so stores lead by default */}
-      <section className="rounded-2xl overflow-hidden border border-[#2D3282] shadow-xl shadow-[#131642]/20 bg-gradient-to-br from-[#131642] via-[#1F246B] to-[#3B2FA3] text-white">
-        <div className="h-[3px] w-full bx-volt-strip" aria-hidden="true" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-7 p-5 sm:p-8 flex flex-col justify-center">
-            <p className="text-[11px] sm:text-xs font-semibold text-[#C6FF00] uppercase tracking-wider mb-1.5 sm:mb-2">
-              Así funciona BODEGA EXPRESS
-            </p>
-            <h2 className="font-display text-lg sm:text-2xl font-bold text-white tracking-tight mb-2.5 sm:mb-3">
-              El mismo precio del local, sin comisiones ocultas
-            </h2>
-            <p className="text-[#DDD6FE] text-xs sm:text-sm leading-relaxed mb-5 sm:mb-6">
-              Elegís tu comida, verduras o bodega al valor exacto del mostrador. Al hacer tu pedido compartís tu sector y chateás en vivo para que te asignemos una tarifa justa en moto de $1, $2, $3 o $5 dólares.
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/15 text-xs">
-              <div>
-                <p className="font-mono font-bold text-[#C6FF00]">0% recargo</p>
-                <p className="text-[#DDD6FE]/80 mt-0.5">Precio real de tienda</p>
-              </div>
-              <div>
-                <p className="font-mono font-bold text-white">$1 – $5 envío</p>
-                <p className="text-[#DDD6FE]/80 mt-0.5">Según tu sector</p>
-              </div>
-              <div>
-                <p className="font-mono font-bold text-[#C6FF00]">Chat directo</p>
-                <p className="text-[#DDD6FE]/80 mt-0.5">Referencias en vivo</p>
-              </div>
-              <div>
-                <p className="font-mono font-bold text-white">Pago único</p>
-                <p className="text-[#DDD6FE]/80 mt-0.5">Capture y referencia</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 h-36 sm:h-48 lg:h-auto bg-[#131642]/40">
-            <img
-              src={ASSET_IMAGES.hero_bodega_moto}
-              alt="Comercio local con moto de reparto lista para entregar"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        </div>
-      </section>
+      {/* Auto-rotating Delivery Showcase placed BELOW stores so stores lead by default */}
+      <PromoShowcaseCarousel />
 
       {/* Sticky Bottom Cart Bar when browsing multiple stores */}
       {cartCount > 0 && (

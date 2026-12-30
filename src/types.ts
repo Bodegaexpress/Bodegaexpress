@@ -271,6 +271,8 @@ export const ORDER_STATUS_META: Record<
 
 export const ASSET_IMAGES = {
   hero_bodega_moto: '/src/assets/images/hero_bodega_moto_1796181271166.jpg',
+  delivery_doorstep_handoff: '/src/assets/images/delivery_doorstep_handoff_1798634532193.jpg',
+  delivery_multistore_service: '/src/assets/images/delivery_multistore_service_1798634532749.jpg',
   store_verduleria: '/src/assets/images/store_verduleria_1796181272365.jpg',
   store_bodega: '/src/assets/images/store_bodega_1796181271413.jpg',
   cat_frutas_verduras: '/src/assets/images/cat_frutas_verduras_1796181271713.jpg',
