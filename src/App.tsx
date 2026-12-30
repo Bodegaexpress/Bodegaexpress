@@ -73,6 +73,13 @@ function readStoredCart(): CartItem[] {
 
 function readStoredActiveView(): AppView {
   try {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const vista = params.get('vista');
+      if (vista === 'repartidor' || vista === 'driver') {
+        return 'driver';
+      }
+    }
     const raw = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY);
     if (
       raw === 'storefront' ||
@@ -117,6 +124,7 @@ function BarrioMotoApp() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [driverProfile, setDriverProfile] = useState<Driver | null>(null);
   const [driverLoading, setDriverLoading] = useState(false);
+  const [driverAccessError, setDriverAccessError] = useState<'permission_denied' | 'network' | null>(null);
   const [availableDriverOrders, setAvailableDriverOrders] = useState<Order[]>([]);
   const [myDriverOrders, setMyDriverOrders] = useState<Order[]>([]);
   const [operatorConfig, setOperatorConfig] = useState<OperatorConfig | null>(null);
@@ -155,6 +163,13 @@ function BarrioMotoApp() {
   const isActiveDriver = Boolean(
     user && isEmailVerified && driverProfile && driverProfile.isActive,
   );
+
+  // Automatically route authorized drivers straight to the Driver Portal if they land on 'fleet'
+  useEffect(() => {
+    if (authReady && isActiveDriver && !isAdmin && activeView === 'fleet') {
+      setActiveView('driver');
+    }
+  }, [authReady, isActiveDriver, isAdmin, activeView]);
 
   useEffect(() => {
     const unsub = onIdTokenChanged(auth, (nextUser) => {
@@ -386,11 +401,13 @@ function BarrioMotoApp() {
     const emailKey = user?.email?.toLowerCase();
     if (!authReady || !user || !user.emailVerified || !emailKey || isAdmin) {
       setDriverProfile(null);
+      setDriverAccessError(null);
       setDriverLoading(false);
       return;
     }
 
     setDriverLoading(true);
+    setDriverAccessError(null);
     const unsub = onSnapshot(
       doc(db, 'drivers', emailKey),
       (snap) => {
@@ -399,11 +416,16 @@ function BarrioMotoApp() {
         } else {
           setDriverProfile(null);
         }
+        setDriverAccessError(null);
         setDriverLoading(false);
       },
-      () => {
-        // Silently degrade if firestore.rules haven't been published to Firebase Console yet
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Driver profile read failed:', code, err.message);
         setDriverProfile(null);
+        setDriverAccessError(
+          code === 'permission-denied' ? 'permission_denied' : 'network',
+        );
         setDriverLoading(false);
       },
     );
@@ -974,12 +996,15 @@ function BarrioMotoApp() {
             user={user}
             driverProfile={driverProfile}
             driverLoading={driverLoading}
+            driverAccessError={driverAccessError}
             stores={stores}
             availableOrders={availableDriverOrders}
             myOrders={myDriverOrders}
             soundEnabled={soundEnabled}
             onToggleSound={() => setSoundEnabled((prev) => !prev)}
             onSignIn={handleSignInGoogle}
+            onOpenAuth={handleOpenAuth}
+            onRefreshVerification={handleRefreshVerification}
           />
         )}
 
@@ -987,6 +1012,7 @@ function BarrioMotoApp() {
           <FleetOperatorView
             user={user}
             isAdmin={isAdmin}
+            driverLoading={driverLoading}
             stores={stores}
             products={products}
             orders={adminOrders}
@@ -995,6 +1021,7 @@ function BarrioMotoApp() {
             soundEnabled={soundEnabled}
             onToggleSound={() => setSoundEnabled((prev) => !prev)}
             onSignIn={handleSignInGoogle}
+            onOpenDriverPortal={() => setActiveView('driver')}
             initialSubTab={fleetInitialTab}
             initialStoreId={fleetTargetStoreId}
           />

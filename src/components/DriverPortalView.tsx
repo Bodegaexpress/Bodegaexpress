@@ -40,18 +40,22 @@ import {
   type OrderStatus,
   type Store,
 } from '../types';
+import { EmailVerificationNotice } from './EmailVerificationNotice';
 import { OrderLocationChat } from './OrderLocationChat';
 
 interface DriverPortalViewProps {
   user: User | null;
   driverProfile: Driver | null;
   driverLoading: boolean;
+  driverAccessError?: 'permission_denied' | 'network' | null;
   stores: Store[];
   availableOrders: Order[];
   myOrders: Order[];
   soundEnabled: boolean;
   onToggleSound: () => void;
   onSignIn: () => Promise<void>;
+  onOpenAuth?: (mode: 'login' | 'register') => void;
+  onRefreshVerification?: () => Promise<void>;
 }
 
 function toLocalDateKey(date: Date): string {
@@ -65,12 +69,15 @@ export function DriverPortalView({
   user,
   driverProfile,
   driverLoading,
+  driverAccessError = null,
   stores,
   availableOrders,
   myOrders,
   soundEnabled,
   onToggleSound,
   onSignIn,
+  onOpenAuth,
+  onRefreshVerification,
 }: DriverPortalViewProps) {
   const [subTab, setSubTab] = useState<'queue' | 'my_day'>('queue');
   const [signInError, setSignInError] = useState('');
@@ -271,15 +278,37 @@ export function DriverPortalView({
               {signInError}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void handleDriverSignIn()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
-          >
-            <LogIn className="w-4 h-4" />
-            Ingresar con Google
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handleDriverSignIn()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
+            >
+              <LogIn className="w-4 h-4" />
+              Ingresar con Google
+            </button>
+            {onOpenAuth && (
+              <button
+                type="button"
+                onClick={() => onOpenAuth('login')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-[#C4B5FD] text-[#131642] text-sm font-semibold rounded-lg hover:bg-[#EDE7FF] transition-colors"
+              >
+                Ingresar con correo
+              </button>
+            )}
+          </div>
         </div>
+      </div>
+    );
+  }
+
+  if (!user.emailVerified && onRefreshVerification) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 animate-bx-enter">
+        <EmailVerificationNotice
+          user={user}
+          onRefreshVerification={onRefreshVerification}
+        />
       </div>
     );
   }
@@ -288,6 +317,45 @@ export function DriverPortalView({
     return (
       <div className="max-w-3xl mx-auto px-4 py-14 text-center text-sm text-[#5B5988]">
         Verificando tu acceso de repartidor...
+      </div>
+    );
+  }
+
+  if (driverAccessError === 'permission_denied') {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 animate-bx-enter">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-8 sm:p-10 text-center shadow-sm space-y-3">
+          <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="font-display text-xl font-bold text-[#131642]">
+            Falta publicar las reglas de repartidores en Firebase
+          </h1>
+          <p className="text-sm text-[#43426F] max-w-md mx-auto">
+            Iniciaste sesión como <strong>{user.email}</strong>, pero Firebase bloqueó la lectura de tu acceso. Pedile al dueño de la flota que publique el archivo <code className="font-mono text-xs bg-[#EDE7FF] px-1 py-0.5 rounded">firestore.rules</code> actualizado en Firebase Console (<strong>Firestore Database → Rules</strong>).
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (driverAccessError === 'network') {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-14 animate-bx-enter">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-8 sm:p-10 text-center shadow-sm space-y-4">
+          <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="font-display text-xl font-bold text-[#131642]">
+            No se pudo verificar tu acceso por conexión
+          </h1>
+          <p className="text-sm text-[#43426F] max-w-md mx-auto">
+            Revisá tu conexión a internet e intentá recargar la página para cargar los pedidos disponibles.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-xs font-semibold rounded-lg"
+          >
+            Reintentar
+          </button>
+        </div>
       </div>
     );
   }
@@ -306,7 +374,7 @@ export function DriverPortalView({
             Ingresaste como <strong>{user.email}</strong>.{' '}
             {driverProfile && !driverProfile.isActive
               ? 'El administrador pausó temporalmente tu acceso de repartidor. Contactalo para reactivarlo.'
-              : 'Pedile al dueño de la flota que agregue tu correo en la sección Repartidores.'}
+              : 'Pedile al dueño de la flota que agregue exactamente este correo en la sección Repartidores.'}
           </p>
         </div>
       </div>

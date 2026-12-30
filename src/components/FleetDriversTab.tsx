@@ -175,9 +175,8 @@ export function FleetDriversTab({ user, drivers, orders }: FleetDriversTabProps)
     return [
       `Hola ${driver.name}, ya te di acceso como repartidor en *BODEGA EXPRESS*.`,
       ``,
-      `1. Entrá aquí: ${origin}`,
-      `2. Tocá la pestaña *Repartidor*`,
-      `3. Iniciá sesión con tu correo: ${driver.email}`,
+      `1. Entrá aquí: ${origin}/?vista=repartidor`,
+      `2. Iniciá sesión con tu correo: ${driver.email}`,
       ``,
       `Desde ahí podrás ver los envíos listos, aceptarlos y revisar únicamente tus entregas del día.`,
     ].join('\n');

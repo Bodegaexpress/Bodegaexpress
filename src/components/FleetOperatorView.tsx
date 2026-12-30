@@ -91,6 +91,7 @@ import { OrderLocationChat } from './OrderLocationChat';
 interface FleetOperatorViewProps {
   user: User | null;
   isAdmin: boolean;
+  driverLoading?: boolean;
   stores: Store[];
   products: Product[];
   orders: Order[];
@@ -99,6 +100,7 @@ interface FleetOperatorViewProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onSignIn: () => Promise<void>;
+  onOpenDriverPortal?: () => void;
   initialSubTab?: 'dispatch' | 'statement' | 'stores' | 'drivers' | 'payments';
   initialStoreId?: string | null;
 }
@@ -106,6 +108,7 @@ interface FleetOperatorViewProps {
 export function FleetOperatorView({
   user,
   isAdmin,
+  driverLoading = false,
   stores,
   products,
   orders,
@@ -114,6 +117,7 @@ export function FleetOperatorView({
   soundEnabled,
   onToggleSound,
   onSignIn,
+  onOpenDriverPortal,
   initialSubTab = 'dispatch',
   initialStoreId = null,
 }: FleetOperatorViewProps) {
@@ -891,17 +895,40 @@ export function FleetOperatorView({
     );
   }
 
+  if (!isAdmin && driverLoading) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center text-sm text-[#5B5988] animate-bx-enter">
+        Verificando tu acceso de repartidor u operador...
+      </div>
+    );
+  }
+
   if (!isAdmin) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 animate-bx-enter">
-        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-10 text-center shadow-sm shadow-[#131642]/5">
-          <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto mb-3" />
-          <h1 className="font-display text-xl font-bold text-[#131642] mb-2">
+        <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-2xl p-8 sm:p-10 text-center shadow-sm shadow-[#131642]/5 space-y-4">
+          <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="font-display text-xl font-bold text-[#131642]">
             Acceso reservado al operador de flota
           </h1>
           <p className="text-sm text-[#43426F] max-w-md mx-auto">
-            Ingresaste como <strong>{user.email}</strong>. Para administrar tiendas y realizar despachos en moto debés iniciar sesión con la cuenta administradora ({BOOTSTRAPPED_ADMIN_EMAIL}).
+            Ingresaste como <strong>{user.email}</strong>. Para administrar tiendas y realizar despachos generales debés iniciar sesión con la cuenta administradora ({BOOTSTRAPPED_ADMIN_EMAIL}).
           </p>
+          {onOpenDriverPortal && (
+            <div className="pt-2 space-y-2">
+              <p className="text-xs text-[#2E2D59] font-medium">
+                ¿Sos repartidor autorizado? Entrá aquí para ver y aceptar tus pedidos:
+              </p>
+              <button
+                type="button"
+                onClick={onOpenDriverPortal}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg shadow-sm transition-all"
+              >
+                <Bike className="w-4 h-4 text-[#C6FF00]" />
+                Ir al Portal de Repartidor
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
