@@ -34,12 +34,23 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && (id == '' || id.matches('^[a-zA-Z0-9_\\-]+$'));
     }
 
+    function isValidEmailId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 120 && id.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+
     function isBootstrappedAdmin() {
       return isVerified() && request.auth.token.email == 'montrene2023@gmail.com';
     }
 
     function isAdmin() {
       return isBootstrappedAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isActiveDriver() {
+      return isVerified()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/drivers/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/drivers/$(request.auth.token.email.lower())).data.isActive == true;
     }
 
     // =========================================================================
@@ -119,6 +130,7 @@ service cloud.firestore {
           'customerCoords', 'customerNotes',
           'paymentMethod', 'items', 'itemsSubtotal', 'deliveryFee', 'totalAmount',
           'status', 'merchantNotified', 'paymentReference', 'paymentReceiptPhoto',
+          'driverUid', 'driverEmail', 'driverName', 'acceptedAt',
           'createdAt', 'updatedAt'
         ])
         && data.orderCode is string && data.orderCode.size() >= 4 && data.orderCode.size() <= 20
@@ -141,6 +153,10 @@ service cloud.firestore {
         && data.merchantNotified is bool
         && (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 64))
         && (!('paymentReceiptPhoto' in data) || (data.paymentReceiptPhoto is string && data.paymentReceiptPhoto.size() <= 250000))
+        && (!('driverUid' in data) || isValidOptionalId(data.driverUid))
+        && (!('driverEmail' in data) || (data.driverEmail is string && data.driverEmail.size() <= 120))
+        && (!('driverName' in data) || (data.driverName is string && data.driverName.size() <= 80))
+        && (!('acceptedAt' in data) || data.acceptedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -157,7 +173,7 @@ service cloud.firestore {
         && isValidId(data.customerId)
         && isValidId(data.senderId)
         && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
-        && data.senderRole is string && data.senderRole in ['customer', 'admin']
+        && data.senderRole is string && data.senderRole in ['customer', 'admin', 'driver']
         && data.text is string && data.text.size() >= 1 && data.text.size() <= 400
         && (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 64))
         && (!('attachmentPhoto' in data) || (data.attachmentPhoto is string && data.attachmentPhoto.size() <= 250000))
@@ -199,6 +215,18 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidDriver(data) {
+      return data.keys().hasAll(['name', 'email', 'phone', 'isActive', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'phone', 'isActive', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && isValidEmailId(data.email)
+        && data.phone is string && data.phone.size() <= 30
+        && data.isActive is bool
+        && isValidId(data.addedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // Collection Rules
     // =========================================================================
@@ -215,6 +243,29 @@ service cloud.firestore {
         && isValidAdminUser(incoming())
         && incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    match /drivers/{driverEmail} {
+      allow get: if isValidEmailId(driverEmail) && isVerified() && (
+        isAdmin() || request.auth.token.email.lower() == driverEmail
+      );
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidEmailId(driverEmail)
+        && isAdmin()
+        && isValidDriver(incoming())
+        && incoming().email == driverEmail
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidEmailId(driverEmail)
+        && isAdmin()
+        && isValidDriver(incoming())
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'isActive', 'updatedAt']);
+      allow delete: if isValidEmailId(driverEmail) && isAdmin();
     }
 
     match /stores/{storeId} {
@@ -355,12 +406,29 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact)
           && get(/databases/$(database)/documents/stores/$(existing().storeId)/private/contact).data.merchantEmail == request.auth.token.email
         )
+        || (
+          isActiveDriver()
+          && (
+            existing().driverUid == request.auth.uid
+            || (
+              existing().status in ['new', 'preparing', 'ready']
+              && (!('driverUid' in existing()) || existing().driverUid == '')
+            )
+          )
+        )
       );
 
       allow list: if isVerified() && (
         isBootstrappedAdmin()
         || resource.data.customerId == request.auth.uid
         || (resource.data.merchantUid != '' && resource.data.merchantUid == request.auth.uid)
+        || (
+          isActiveDriver()
+          && (
+            resource.data.driverUid == request.auth.uid
+            || resource.data.status in ['new', 'preparing', 'ready']
+          )
+        )
       );
 
       allow create: if isValidId(orderId)
@@ -390,7 +458,8 @@ service cloud.firestore {
             isAdmin()
             && incoming().totalAmount >= incoming().itemsSubtotal
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'deliveryFee', 'totalAmount', 'merchantNotified', 'merchantUid', 'updatedAt'
+              'status', 'deliveryFee', 'totalAmount', 'merchantNotified', 'merchantUid',
+              'driverUid', 'driverEmail', 'driverName', 'acceptedAt', 'updatedAt'
             ])
           )
           ||
@@ -431,6 +500,29 @@ service cloud.firestore {
                   || ('paymentReceiptPhoto' in incoming() && incoming().paymentReceiptPhoto.size() >= 20)
                 )
               )
+              ||
+              (
+                isActiveDriver()
+                && existing().status in ['new', 'preparing', 'ready']
+                && (!('driverUid' in existing()) || existing().driverUid == '')
+                && incoming().driverUid == request.auth.uid
+                && incoming().driverEmail == request.auth.token.email.lower()
+                && incoming().status == existing().status
+                && incoming().acceptedAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'driverUid', 'driverEmail', 'driverName', 'acceptedAt', 'updatedAt'
+                ])
+              )
+              ||
+              (
+                isActiveDriver()
+                && existing().driverUid == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                && (
+                  (existing().status in ['new', 'preparing', 'ready'] && incoming().status == 'on_the_way')
+                  || (existing().status == 'on_the_way' && incoming().status == 'delivered')
+                )
+              )
             )
           )
         );
@@ -445,11 +537,20 @@ service cloud.firestore {
           && (
             isAdmin()
             || get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
+            || (
+              isActiveDriver()
+              && get(/databases/$(database)/documents/orders/$(orderId)).data.driverUid == request.auth.uid
+            )
           );
 
         allow list: if isVerified() && (
           isBootstrappedAdmin()
           || resource.data.customerId == request.auth.uid
+          || (
+            isActiveDriver()
+            && exists(/databases/$(database)/documents/orders/$(orderId))
+            && get(/databases/$(database)/documents/orders/$(orderId)).data.driverUid == request.auth.uid
+          )
         );
 
         allow create: if isValidId(orderId)
@@ -471,6 +572,13 @@ service cloud.firestore {
               get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
               && incoming().customerId == request.auth.uid
               && incoming().senderRole == 'customer'
+            )
+            ||
+            (
+              isActiveDriver()
+              && get(/databases/$(database)/documents/orders/$(orderId)).data.driverUid == request.auth.uid
+              && incoming().customerId == get(/databases/$(database)/documents/orders/$(orderId)).data.customerId
+              && incoming().senderRole == 'driver'
             )
           );
 

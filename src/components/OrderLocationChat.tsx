@@ -37,6 +37,8 @@ interface OrderLocationChatProps {
   customerId: string;
   user: User;
   isAdmin: boolean;
+  isDriver?: boolean;
+  driverDisplayName?: string;
   defaultExpanded?: boolean;
   placeholder?: string;
   adminWhatsapp?: string;
@@ -63,6 +65,8 @@ export function OrderLocationChat({
   customerId,
   user,
   isAdmin,
+  isDriver = false,
+  driverDisplayName,
   defaultExpanded = false,
   placeholder,
   adminWhatsapp,
@@ -105,8 +109,9 @@ export function OrderLocationChat({
     if (!expanded) return;
 
     setLoading(true);
+    const isStaff = isAdmin || isDriver;
     const messagesRef = collection(db, 'orders', orderId, 'messages');
-    const q = isAdmin
+    const q = isStaff
       ? messagesRef
       : query(messagesRef, where('customerId', '==', user.uid));
 
@@ -126,7 +131,7 @@ export function OrderLocationChat({
     );
 
     return () => unsub();
-  }, [expanded, orderId, isAdmin, user.uid]);
+  }, [expanded, orderId, isAdmin, isDriver, user.uid]);
 
   useEffect(() => {
     if (expanded && messages.length > 0) {
@@ -166,8 +171,17 @@ export function OrderLocationChat({
 
     setSending(true);
     const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const senderRole: OrderMessage['senderRole'] = isAdmin
+      ? 'admin'
+      : isDriver
+        ? 'driver'
+        : 'customer';
     const senderName = sanitizeText(
-      isAdmin ? 'Flota Bodega Express' : user.displayName || 'Cliente',
+      isAdmin
+        ? 'Flota Bodega Express'
+        : isDriver
+          ? driverDisplayName || user.displayName || 'Repartidor'
+          : user.displayName || 'Cliente',
       BLUEPRINT_LIMITS.NAME_MAX,
     );
 
@@ -176,8 +190,8 @@ export function OrderLocationChat({
         orderId,
         customerId,
         senderId: user.uid,
-        senderName: senderName || (isAdmin ? 'Flota Moto' : 'Cliente'),
-        senderRole: isAdmin ? 'admin' : 'customer',
+        senderName: senderName || (isAdmin ? 'Flota Moto' : isDriver ? 'Repartidor' : 'Cliente'),
+        senderRole,
         text: finalText,
         ...(cleanRef ? { paymentReference: cleanRef } : {}),
         ...(hasCapture ? { attachmentPhoto: captureDraft } : {}),
@@ -187,6 +201,7 @@ export function OrderLocationChat({
       // Also sync payment proof to parent order document if customer attached reference/capture
       if (
         !isAdmin &&
+        !isDriver &&
         order &&
         order.status !== 'delivered' &&
         order.status !== 'cancelled' &&
@@ -243,7 +258,7 @@ export function OrderLocationChat({
 
       {expanded && (
         <div className="border-t border-[#C4B5FD] bg-[#F7F4FF]">
-          {!isAdmin && adminWhatsapp && (
+          {!isAdmin && !isDriver && adminWhatsapp && (
             <div className="px-4 py-2.5 bg-[#EDE7FF] border-b border-[#D6CCFF] flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-[#131642]">
                 ¿Preferís coordinar el envío o enviar el comprobante por WhatsApp?
@@ -268,7 +283,9 @@ export function OrderLocationChat({
               <p className="text-xs text-[#5B5988] text-center py-4">
                 {isAdmin
                   ? 'Todavía no hay mensajes. Podés pedirle referencias exactas al cliente o confirmar su tarifa y pago.'
-                  : 'Escribí dónde estás ubicado, anotá tu número de referencia o enviá el capture de tu pago por aquí.'}
+                  : isDriver
+                    ? 'Todavía no hay mensajes. Escribile al cliente para avisar que vas en camino o pedir referencias.'
+                    : 'Escribí dónde estás ubicado, anotá tu número de referencia o enviá el capture de tu pago por aquí.'}
               </p>
             ) : (
               messages.map((msg) => {
@@ -282,12 +299,18 @@ export function OrderLocationChat({
                       className={`max-w-[85%] rounded-xl px-3.5 py-2 text-xs leading-relaxed ${
                         msg.senderRole === 'admin'
                           ? 'bg-[#131642] text-white shadow-xs'
-                          : 'bg-[#EDE7FF] text-[#131642] border border-[#C4B5FD]'
+                          : msg.senderRole === 'driver'
+                            ? 'bg-[#ECFCCB] text-[#1A2E05] border border-[#A3E635]'
+                            : 'bg-[#EDE7FF] text-[#131642] border border-[#C4B5FD]'
                       }`}
                     >
                       <div className="flex items-center gap-2 text-[10px] opacity-75 mb-0.5">
                         <span className="font-semibold">
-                          {msg.senderRole === 'admin' ? 'Administrador Flota' : msg.senderName}
+                          {msg.senderRole === 'admin'
+                            ? 'Administrador Flota'
+                            : msg.senderRole === 'driver'
+                              ? `Repartidor · ${msg.senderName}`
+                              : msg.senderName}
                         </span>
                         <span>·</span>
                         <span>{formatTimestamp(msg.createdAt)}</span>
@@ -327,7 +350,7 @@ export function OrderLocationChat({
             onSubmit={handleSend}
             className="p-3 border-t border-[#D6CCFF] bg-[#EDE7FF]/40 space-y-2"
           >
-            {!isAdmin && (
+            {!isAdmin && !isDriver && (
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 min-w-[160px]">
                   <Receipt className="w-3.5 h-3.5 text-[#3730A3] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -399,7 +422,9 @@ export function OrderLocationChat({
                   placeholder ||
                   (isAdmin
                     ? 'Escribí al cliente (ej. envío asignado en $2, pago verificado)...'
-                    : 'Describí dónde estás ubicado o agregá una nota del pago...')
+                    : isDriver
+                      ? 'Escribile al cliente (ej. ya retiré tu pedido, estoy saliendo)...'
+                      : 'Describí dónde estás ubicado o agregá una nota del pago...')
                 }
                 className="flex-1 px-3 py-2 text-xs bg-[#F7F4FF] border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
               />

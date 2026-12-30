@@ -258,6 +258,27 @@
           "maxLength": 250000,
           "description": "Compressed screenshot/capture of the payment receipt uploaded by the customer."
         },
+        "driverUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional Firebase Auth UID of the assigned delivery driver."
+        },
+        "driverEmail": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional lowercase email of the assigned delivery driver."
+        },
+        "driverName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional display name of the assigned delivery driver."
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when a driver accepted this delivery."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -296,7 +317,7 @@
         },
         "senderRole": {
           "type": "string",
-          "enum": ["customer", "admin"]
+          "enum": ["customer", "admin", "driver"]
         },
         "text": {
           "type": "string",
@@ -399,6 +420,44 @@
         }
       },
       "required": ["adminWhatsapp", "pagoMovil", "transferencia", "zelle", "binance", "efectivoEnabled", "paymentNotes", "updatedAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Authorized delivery driver / worker account managed exclusively by the fleet admin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "email", "phone", "isActive", "addedBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -433,6 +492,10 @@
     "/operatorConfig/{configId}": {
       "schema": { "$ref": "#/entities/OperatorConfig" },
       "description": "Operator WhatsApp contact and payment account details."
+    },
+    "/drivers/{driverEmail}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Authorized delivery workers who can accept ready orders and view their own daily deliveries only."
     }
   }
 }

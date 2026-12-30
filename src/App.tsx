@@ -13,6 +13,7 @@ import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CustomerOnboardingScreen } from './components/CustomerOnboardingScreen';
 import { CustomerOrdersView } from './components/CustomerOrdersView';
+import { DriverPortalView } from './components/DriverPortalView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FleetOperatorView } from './components/FleetOperatorView';
 import { MerchantPortalView } from './components/MerchantPortalView';
@@ -35,6 +36,7 @@ import {
   formatMoney,
   type AppView,
   type CartItem,
+  type Driver,
   type OperatorConfig,
   type Order,
   type Product,
@@ -72,7 +74,13 @@ function readStoredCart(): CartItem[] {
 function readStoredActiveView(): AppView {
   try {
     const raw = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY);
-    if (raw === 'storefront' || raw === 'my_orders' || raw === 'merchant' || raw === 'fleet') {
+    if (
+      raw === 'storefront' ||
+      raw === 'my_orders' ||
+      raw === 'merchant' ||
+      raw === 'driver' ||
+      raw === 'fleet'
+    ) {
       return raw;
     }
   } catch {
@@ -106,6 +114,11 @@ function BarrioMotoApp() {
   const [customerOrdersLoading, setCustomerOrdersLoading] = useState(false);
 
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [driverProfile, setDriverProfile] = useState<Driver | null>(null);
+  const [driverLoading, setDriverLoading] = useState(false);
+  const [availableDriverOrders, setAvailableDriverOrders] = useState<Order[]>([]);
+  const [myDriverOrders, setMyDriverOrders] = useState<Order[]>([]);
   const [operatorConfig, setOperatorConfig] = useState<OperatorConfig | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [liveAdminBanner, setLiveAdminBanner] = useState<Order | null>(null);
@@ -121,7 +134,9 @@ function BarrioMotoApp() {
 
   const seenAdminOrderIdsRef = useRef<Set<string>>(new Set());
   const seenReadyOrderIdsRef = useRef<Set<string>>(new Set());
+  const seenDriverOrderIdsRef = useRef<Set<string>>(new Set());
   const adminInitRef = useRef(false);
+  const driverInitRef = useRef(false);
   const historyInitializedRef = useRef(false);
   const isPopStateRef = useRef(false);
   const cartLengthRef = useRef(cart.length);
@@ -136,6 +151,10 @@ function BarrioMotoApp() {
         user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase(),
     );
   }, [user, isEmailVerified, userVersion]);
+
+  const isActiveDriver = Boolean(
+    user && isEmailVerified && driverProfile && driverProfile.isActive,
+  );
 
   useEffect(() => {
     const unsub = onIdTokenChanged(auth, (nextUser) => {
@@ -338,6 +357,117 @@ function BarrioMotoApp() {
     return () => unsub();
   }, [authReady, isAdmin, soundEnabled]);
 
+  // Admin: Registered Repartidores list
+  useEffect(() => {
+    if (!authReady || !isAdmin) {
+      setDrivers([]);
+      return;
+    }
+
+    const unsub = onSnapshot(
+      collection(db, 'drivers'),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Driver)
+          .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        setDrivers(list);
+      },
+      (err) => {
+        console.warn('Drivers list unavailable (verify firestore.rules are published):', err.message);
+        setDrivers([]);
+      },
+    );
+
+    return () => unsub();
+  }, [authReady, isAdmin]);
+
+  // Signed-in verified user: check own Driver authorization doc
+  useEffect(() => {
+    const emailKey = user?.email?.toLowerCase();
+    if (!authReady || !user || !user.emailVerified || !emailKey || isAdmin) {
+      setDriverProfile(null);
+      setDriverLoading(false);
+      return;
+    }
+
+    setDriverLoading(true);
+    const unsub = onSnapshot(
+      doc(db, 'drivers', emailKey),
+      (snap) => {
+        if (snap.exists()) {
+          setDriverProfile({ id: snap.id, ...snap.data() } as Driver);
+        } else {
+          setDriverProfile(null);
+        }
+        setDriverLoading(false);
+      },
+      () => {
+        // Silently degrade if firestore.rules haven't been published to Firebase Console yet
+        setDriverProfile(null);
+        setDriverLoading(false);
+      },
+    );
+
+    return () => unsub();
+  }, [authReady, user, userVersion, isAdmin]);
+
+  // Active Driver: restricted live queue (new/preparing/ready) + own assigned/delivered orders
+  useEffect(() => {
+    if (!authReady || !user || !isActiveDriver) {
+      setAvailableDriverOrders([]);
+      setMyDriverOrders([]);
+      driverInitRef.current = false;
+      return;
+    }
+
+    const availQ = query(
+      collection(db, 'orders'),
+      where('status', 'in', ['new', 'preparing', 'ready']),
+    );
+    const unsubAvail = onSnapshot(
+      availQ,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Order)
+          .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+        const unassigned = list.filter((o) => !o.driverUid || o.driverUid === '');
+        if (driverInitRef.current) {
+          for (const ord of unassigned) {
+            if (!seenDriverOrderIdsRef.current.has(ord.id)) {
+              if (soundEnabled) playOrderAlertChime('new_order');
+              triggerBrowserNotification(
+                `Envío disponible #${ord.orderCode}`,
+                `${ord.storeName} · ${ord.customerSector || ord.customerAddress}`,
+              );
+            }
+          }
+        }
+        seenDriverOrderIdsRef.current = new Set(unassigned.map((o) => o.id));
+        driverInitRef.current = true;
+        setAvailableDriverOrders(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+    );
+
+    const mineQ = query(collection(db, 'orders'), where('driverUid', '==', user.uid));
+    const unsubMine = onSnapshot(
+      mineQ,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Order)
+          .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+        setMyDriverOrders(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+    );
+
+    return () => {
+      unsubAvail();
+      unsubMine();
+    };
+  }, [authReady, user, isActiveDriver, soundEnabled]);
+
   const handleSignInGoogle = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
@@ -385,6 +515,12 @@ function BarrioMotoApp() {
     () => adminOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length,
     [adminOrders],
   );
+  const driverBadgeCount = useMemo(() => {
+    if (!isActiveDriver) return 0;
+    const avail = availableDriverOrders.filter((o) => !o.driverUid || o.driverUid === '').length;
+    const mine = myDriverOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length;
+    return avail + mine;
+  }, [isActiveDriver, availableDriverOrders, myDriverOrders]);
   const activeCustomerOrders = useMemo(
     () => customerOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)),
     [customerOrders],
@@ -549,17 +685,31 @@ function BarrioMotoApp() {
             >
               Panel Comercio
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('fleet')}
-              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
-                activeView === 'fleet'
-                  ? 'text-white font-semibold border-[#C6FF00]'
-                  : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
-              }`}
-            >
-              Flota Moto{isAdmin && activeAdminOrdersCount > 0 ? ` (${activeAdminOrdersCount})` : ''}
-            </button>
+            {isActiveDriver && !isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setActiveView('driver')}
+                className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
+                  activeView === 'driver'
+                    ? 'text-white font-semibold border-[#C6FF00]'
+                    : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
+                }`}
+              >
+                Repartidor{driverBadgeCount > 0 ? ` (${driverBadgeCount})` : ''}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setActiveView('fleet')}
+                className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-200 ${
+                  activeView === 'fleet'
+                    ? 'text-white font-semibold border-[#C6FF00]'
+                    : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
+                }`}
+              >
+                Flota Moto{isAdmin && activeAdminOrdersCount > 0 ? ` (${activeAdminOrdersCount})` : ''}
+              </button>
+            )}
           </nav>
 
           {/* Zone 3: 1 primary action (10% Verde voltio CTA on Índigo de noche) */}
@@ -608,6 +758,12 @@ function BarrioMotoApp() {
                     <span className="text-[#3F6212] font-bold">Operador Flota Moto</span>
                   </>
                 )}
+                {isActiveDriver && !isAdmin && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#3F6212] font-bold">Repartidor autorizado</span>
+                  </>
+                )}
               </>
             ) : (
               <span>Explorando comercios del barrio · <span className="text-[#3F6212] font-semibold">Precios reales sin recargos</span></span>
@@ -615,6 +771,16 @@ function BarrioMotoApp() {
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4">
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveView('driver')}
+                className="inline-flex items-center gap-1 text-[#2D3282] hover:text-[#3F6212] font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <Bike className="w-3.5 h-3.5" />
+                <span>Repartidor</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowOnboarding(true)}
@@ -797,6 +963,20 @@ function BarrioMotoApp() {
           />
         )}
 
+        {activeView === 'driver' && (
+          <DriverPortalView
+            user={user}
+            driverProfile={driverProfile}
+            driverLoading={driverLoading}
+            stores={stores}
+            availableOrders={availableDriverOrders}
+            myOrders={myDriverOrders}
+            soundEnabled={soundEnabled}
+            onToggleSound={() => setSoundEnabled((prev) => !prev)}
+            onSignIn={handleSignInGoogle}
+          />
+        )}
+
         {activeView === 'fleet' && (
           <FleetOperatorView
             user={user}
@@ -804,6 +984,7 @@ function BarrioMotoApp() {
             stores={stores}
             products={products}
             orders={adminOrders}
+            drivers={drivers}
             operatorConfig={operatorConfig}
             soundEnabled={soundEnabled}
             onToggleSound={() => setSoundEnabled((prev) => !prev)}
@@ -898,14 +1079,16 @@ function BarrioMotoApp() {
           <button
             type="button"
             onClick={() => {
-              setActiveView('fleet');
+              setActiveView(isActiveDriver && !isAdmin ? 'driver' : 'fleet');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 transition-all ${
-              activeView === 'fleet' ? 'text-[#C6FF00] font-bold' : 'text-[#C4B5FD] font-medium'
+              activeView === 'fleet' || activeView === 'driver'
+                ? 'text-[#C6FF00] font-bold'
+                : 'text-[#C4B5FD] font-medium'
             }`}
           >
-            {activeView === 'fleet' && (
+            {(activeView === 'fleet' || activeView === 'driver') && (
               <span className="absolute top-0 w-9 h-0.5 rounded-full bg-[#C6FF00]" aria-hidden="true" />
             )}
             <span className="relative inline-flex">
@@ -915,8 +1098,15 @@ function BarrioMotoApp() {
                   ({activeAdminOrdersCount})
                 </span>
               )}
+              {isActiveDriver && !isAdmin && driverBadgeCount > 0 && (
+                <span className="ml-1 font-mono text-[10px] font-bold text-[#C6FF00] tabular-nums">
+                  ({driverBadgeCount})
+                </span>
+              )}
             </span>
-            <span className="text-[10px] tracking-tight whitespace-nowrap">Flota</span>
+            <span className="text-[10px] tracking-tight whitespace-nowrap">
+              {isActiveDriver && !isAdmin ? 'Repartir' : 'Flota'}
+            </span>
           </button>
         </div>
       </nav>

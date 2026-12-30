@@ -328,6 +328,7 @@ export function FleetStatementTab({
       'Codigo',
       'Estado',
       'Comercio',
+      'Repartidor',
       'Cliente',
       'Telefono',
       'Sector',
@@ -353,6 +354,7 @@ export function FleetStatementTab({
         o.orderCode,
         ORDER_STATUS_META[o.status].shortLabel,
         o.storeName,
+        o.driverName || 'Administrador',
         o.customerName,
         o.customerPhone,
         o.customerSector || '',
@@ -374,6 +376,7 @@ export function FleetStatementTab({
       '',
       '',
       'TOTALES (sin cancelados)',
+      '',
       '',
       '',
       '',
@@ -805,6 +808,11 @@ export function FleetStatementTab({
                         {isMultiStoreOrderCode(order.orderCode) && (
                           <span className="px-1.5 py-0.5 rounded bg-[#131642] text-[#C6FF00] text-[10px] font-bold">
                             Conjunta #{getOrderGroupKey(order.orderCode)}
+                          </span>
+                        )}
+                        {order.driverName && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#ECFCCB] border border-[#A3E635] text-[#1A2E05] text-[10px] font-bold">
+                            Moto: {order.driverName}
                           </span>
                         )}
                         <span className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${meta.toneClass}`}>

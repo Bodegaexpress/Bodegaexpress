@@ -126,6 +126,21 @@ export interface Order {
   merchantNotified: boolean;
   paymentReference?: string;
   paymentReceiptPhoto?: string;
+  driverUid?: string;
+  driverEmail?: string;
+  driverName?: string;
+  acceptedAt?: Timestamp;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Driver {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  isActive: boolean;
+  addedBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -136,7 +151,7 @@ export interface OrderMessage {
   customerId: string;
   senderId: string;
   senderName: string;
-  senderRole: 'customer' | 'admin';
+  senderRole: 'customer' | 'admin' | 'driver';
   text: string;
   paymentReference?: string;
   attachmentPhoto?: string;
@@ -148,7 +163,7 @@ export interface CartItem {
   quantity: number;
 }
 
-export type AppView = 'storefront' | 'my_orders' | 'merchant' | 'fleet';
+export type AppView = 'storefront' | 'my_orders' | 'merchant' | 'driver' | 'fleet';
 
 // =========================================================================
 // Validation Limits (Synchronized with firebase-blueprint.json)

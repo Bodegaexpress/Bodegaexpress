@@ -35,6 +35,7 @@ import {
   Sparkles,
   Store as StoreIcon,
   Trash2,
+  Users,
   Volume2,
   VolumeX,
   Wallet,
@@ -71,6 +72,7 @@ import {
   PRODUCT_CATEGORY_LABELS,
   sanitizeText,
   STORE_CATEGORY_LABELS,
+  type Driver,
   type OperatorConfig,
   type Order,
   type OrderStatus,
@@ -82,6 +84,7 @@ import {
   type StoreImageKey,
   type StorePrivateContact,
 } from '../types';
+import { FleetDriversTab } from './FleetDriversTab';
 import { FleetStatementTab } from './FleetStatementTab';
 import { OrderLocationChat } from './OrderLocationChat';
 
@@ -91,11 +94,12 @@ interface FleetOperatorViewProps {
   stores: Store[];
   products: Product[];
   orders: Order[];
+  drivers: Driver[];
   operatorConfig: OperatorConfig | null;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onSignIn: () => Promise<void>;
-  initialSubTab?: 'dispatch' | 'statement' | 'stores' | 'payments';
+  initialSubTab?: 'dispatch' | 'statement' | 'stores' | 'drivers' | 'payments';
   initialStoreId?: string | null;
 }
 
@@ -105,6 +109,7 @@ export function FleetOperatorView({
   stores,
   products,
   orders,
+  drivers,
   operatorConfig,
   soundEnabled,
   onToggleSound,
@@ -112,7 +117,7 @@ export function FleetOperatorView({
   initialSubTab = 'dispatch',
   initialStoreId = null,
 }: FleetOperatorViewProps) {
-  const [subTab, setSubTab] = useState<'dispatch' | 'statement' | 'stores' | 'payments'>(initialSubTab);
+  const [subTab, setSubTab] = useState<'dispatch' | 'statement' | 'stores' | 'drivers' | 'payments'>(initialSubTab);
   const { bcvInfo, bcvRate, bcvLoading, refreshBcv } = useBcvRate();
   const [orderFilter, setOrderFilter] = useState<'active' | 'all' | 'delivered'>('active');
   const [privateContacts, setPrivateContacts] = useState<Record<string, StorePrivateContact>>({});
@@ -398,6 +403,19 @@ export function FleetOperatorView({
     try {
       await updateDoc(doc(db, 'orders', order.id), {
         merchantNotified: true,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+    }
+  };
+
+  const handleUnassignDriver = async (order: Order) => {
+    try {
+      await updateDoc(doc(db, 'orders', order.id), {
+        driverUid: '',
+        driverEmail: '',
+        driverName: '',
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
@@ -976,6 +994,17 @@ export function FleetOperatorView({
             Mis Tiendas y Productos ({stores.length})
           </button>
           <button
+            onClick={() => setSubTab('drivers')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
+              subTab === 'drivers'
+                ? 'bx-gradient-brand text-white shadow-xs'
+                : 'text-[#43426F] hover:text-[#131642] hover:bg-[#EDE7FF]'
+            }`}
+          >
+            <Users className={`w-3.5 h-3.5 ${subTab === 'drivers' ? 'text-[#C6FF00]' : 'text-[#4D7C0F]'}`} />
+            Repartidores ({drivers.length})
+          </button>
+          <button
             onClick={() => setSubTab('payments')}
             className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
               subTab === 'payments'
@@ -1137,6 +1166,23 @@ export function FleetOperatorView({
                           <p className="text-[11px] font-semibold text-[#2D3282] mb-1">
                             Misma entrega que: {siblingStores.join(' · ')}
                           </p>
+                        )}
+                        {order.driverName && (
+                          <div className="mb-1 inline-flex flex-wrap items-center gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ECFCCB] border border-[#A3E635] text-[#1A2E05] font-bold">
+                              <Bike className="w-3 h-3 text-[#3F6212]" />
+                              Repartidor: {order.driverName}
+                            </span>
+                            {order.status !== 'delivered' && order.status !== 'cancelled' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleUnassignDriver(order)}
+                                className="text-[#5B5988] hover:text-red-700 underline underline-offset-2 font-medium"
+                              >
+                                Liberar pedido
+                              </button>
+                            )}
+                          </div>
                         )}
                         <h3 className="font-display text-lg font-bold text-[#131642]">
                           Retirar en: {order.storeName}
@@ -1484,6 +1530,13 @@ export function FleetOperatorView({
           orders={orders}
           stores={stores}
           onOpenReceipt={(photoUrl) => setReceiptLightbox(photoUrl)}
+        />
+      ) : subTab === 'drivers' && user ? (
+        /* SUB-TAB 3: WORKERS / DELIVERY DRIVERS ACCESS MANAGEMENT (ADMIN ONLY) */
+        <FleetDriversTab
+          user={user}
+          drivers={drivers}
+          orders={orders}
         />
       ) : subTab === 'payments' ? (
         /* SUB-TAB 3: WHATSAPP & UNIFIED PAYMENT ACCOUNTS */
