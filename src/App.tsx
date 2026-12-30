@@ -29,6 +29,7 @@ import {
   OperationType,
 } from './lib/firebase';
 import { playOrderAlertChime, triggerBrowserNotification } from './lib/notifications';
+import { groupOrdersByBatch } from './lib/orderGroups';
 import { calculateLinePrice, roundWeightKg } from './lib/weightPricing';
 import {
   formatMoney,
@@ -373,11 +374,6 @@ function BarrioMotoApp() {
     await signOut(auth);
   };
 
-  const cartStoreId = cart.length > 0 ? cart[0].product.storeId : null;
-  const cartStore = useMemo(
-    () => stores.find((s) => s.id === cartStoreId) || null,
-    [stores, cartStoreId],
-  );
   const cartCount = cart.reduce(
     (acc, item) => acc + (Number.isInteger(item.quantity) && item.quantity >= 1 ? item.quantity : 1),
     0,
@@ -392,6 +388,10 @@ function BarrioMotoApp() {
   const activeCustomerOrders = useMemo(
     () => customerOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)),
     [customerOrders],
+  );
+  const activeCustomerOrderGroups = useMemo(
+    () => groupOrdersByBatch(activeCustomerOrders),
+    [activeCustomerOrders],
   );
 
   useEffect(() => {
@@ -470,12 +470,6 @@ function BarrioMotoApp() {
     );
   };
 
-  const handleClearCartAndAdd = (product: Product, qty = 1) => {
-    const cleanQty = roundWeightKg(qty);
-    if (cleanQty <= 0) return;
-    setCart([{ product, quantity: cleanQty }]);
-  };
-
   if (showOnboarding) {
     return (
       <>
@@ -542,7 +536,7 @@ function BarrioMotoApp() {
                   : 'text-[#D6CEFF] border-transparent hover:text-[#C6FF00]'
               }`}
             >
-              Mis Pedidos{activeCustomerOrders.length > 0 ? ` (${activeCustomerOrders.length})` : ''}
+              Mis Pedidos{activeCustomerOrderGroups.length > 0 ? ` (${activeCustomerOrderGroups.length})` : ''}
             </button>
             <button
               type="button"
@@ -710,23 +704,25 @@ function BarrioMotoApp() {
       )}
 
       {/* Active Customer Order Recovery Banner */}
-      {activeCustomerOrders.length > 0 && activeView !== 'my_orders' && (
+      {activeCustomerOrderGroups.length > 0 && activeView !== 'my_orders' && (
         <div className="bg-[#1B1F54] border-b border-[#C6FF00]/30 animate-bx-enter">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#EDE7FF]">
             <span>
               Tenés{' '}
               <strong className="text-[#C6FF00]">
-                {activeCustomerOrders.length === 1
-                  ? `un pedido activo (#${activeCustomerOrders[0].orderCode})`
-                  : `${activeCustomerOrders.length} pedidos activos`}
+                {activeCustomerOrderGroups.length === 1
+                  ? activeCustomerOrderGroups[0].isMultiStore
+                    ? `un pedido conjunto (#${activeCustomerOrderGroups[0].groupKey} · ${activeCustomerOrderGroups[0].storeNames.length} tiendas)`
+                    : `un pedido activo (#${activeCustomerOrderGroups[0].groupKey})`
+                  : `${activeCustomerOrderGroups.length} pedidos activos`}
               </strong>{' '}
               en curso.
-              {activeCustomerOrders[0].status === 'new' &&
-              activeCustomerOrders[0].paymentMethod !== 'efectivo' &&
-              !activeCustomerOrders[0].paymentReference &&
-              !activeCustomerOrders[0].paymentReceiptPhoto
-                ? ` ¡Delivery asignado (${formatMoney(activeCustomerOrders[0].deliveryFee)})! Total: ${formatMoney(activeCustomerOrders[0].totalAmount)} — Entrá para ver los datos de pago y anotar tu referencia.`
-                : activeCustomerOrders[0].status === 'quoting'
+              {!activeCustomerOrderGroups[0].hasQuoting &&
+              activeCustomerOrderGroups[0].primaryOrder.paymentMethod !== 'efectivo' &&
+              !activeCustomerOrderGroups[0].primaryOrder.paymentReference &&
+              !activeCustomerOrderGroups[0].primaryOrder.paymentReceiptPhoto
+                ? ` ¡Delivery asignado (${formatMoney(activeCustomerOrderGroups[0].combinedDeliveryFee)})! Total: ${formatMoney(activeCustomerOrderGroups[0].combinedTotalAmount)} — Entrá para ver los datos de pago y anotar tu referencia.`
+                : activeCustomerOrderGroups[0].hasQuoting
                   ? ' Esperando tarifa de delivery ($1–$5) para mostrarte los datos de pago.'
                   : ' Seguí el estado, tarifa y chat en vivo desde Mis Pedidos.'}
             </span>
@@ -749,13 +745,11 @@ function BarrioMotoApp() {
             products={products}
             loading={catalogLoading}
             cart={cart}
-            cartStoreId={cartStoreId}
             selectedStoreId={selectedStoreId}
             onSelectStore={setSelectedStoreId}
             onAddToCart={handleAddToCart}
             onSetCartQty={handleSetCartQty}
             onUpdateQty={handleUpdateQty}
-            onClearCartAndAdd={handleClearCartAndAdd}
             onOpenCart={() => setCartOpen(true)}
             isAdmin={isAdmin}
             onNavigateToFleet={(targetStoreId) => {
@@ -875,9 +869,9 @@ function BarrioMotoApp() {
             )}
             <span className="relative inline-flex">
               <Package className="w-5 h-5" />
-              {activeCustomerOrders.length > 0 && (
+              {activeCustomerOrderGroups.length > 0 && (
                 <span className="ml-1 font-mono text-[10px] font-bold text-[#C6FF00] tabular-nums">
-                  ({activeCustomerOrders.length})
+                  ({activeCustomerOrderGroups.length})
                 </span>
               )}
             </span>
@@ -931,7 +925,7 @@ function BarrioMotoApp() {
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
         cart={cart}
-        store={cartStore}
+        stores={stores}
         user={user}
         customerOrders={customerOrders}
         operatorConfig={operatorConfig}

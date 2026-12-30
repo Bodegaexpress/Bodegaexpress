@@ -54,6 +54,7 @@ import {
   playOrderAlertChime,
   requestBrowserNotificationPermission,
 } from '../lib/notifications';
+import { getOrderGroupKey, isMultiStoreOrderCode } from '../lib/orderGroups';
 import { seedStarterStores } from '../lib/seedStarterData';
 import {
   calculateLinePrice,
@@ -274,6 +275,20 @@ export function FleetOperatorView({
     [orders],
   );
 
+  const ordersByGroupKey = useMemo(() => {
+    const map = new Map<string, Order[]>();
+    for (const o of orders) {
+      const key = getOrderGroupKey(o.orderCode);
+      const list = map.get(key);
+      if (list) {
+        list.push(o);
+      } else {
+        map.set(key, [o]);
+      }
+    }
+    return map;
+  }, [orders]);
+
   const handleEnablePush = async () => {
     const res = await requestBrowserNotificationPermission();
     setNotifPermission(res);
@@ -343,14 +358,34 @@ export function FleetOperatorView({
     if (Number.isNaN(feeAmount) || feeAmount < 0 || feeAmount > 1000) return;
     const cleanFee = Number(feeAmount.toFixed(2));
     const nextTotal = Number((order.itemsSubtotal + cleanFee).toFixed(2));
+    const groupKey = getOrderGroupKey(order.orderCode);
+    const siblingQuotingOrders = (ordersByGroupKey.get(groupKey) || []).filter(
+      (o) => o.id !== order.id && o.status === 'quoting',
+    );
+
     setAssigningFeeOrderId(order.id);
     try {
-      await updateDoc(doc(db, 'orders', order.id), {
+      const batch = writeBatch(db);
+      const now = serverTimestamp();
+
+      batch.update(doc(db, 'orders', order.id), {
         deliveryFee: cleanFee,
         totalAmount: nextTotal,
         status: order.status === 'quoting' ? 'new' : order.status,
-        updatedAt: serverTimestamp(),
+        updatedAt: now,
       });
+
+      // Apply a single delivery fee to the batch by clearing quoting status with $0 on sibling stops
+      for (const sibling of siblingQuotingOrders) {
+        batch.update(doc(db, 'orders', sibling.id), {
+          deliveryFee: 0,
+          totalAmount: Number(Number(sibling.itemsSubtotal || 0).toFixed(2)),
+          status: 'new',
+          updatedAt: now,
+        });
+      }
+
+      await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
     } finally {
@@ -1058,6 +1093,15 @@ export function FleetOperatorView({
                 const meta = ORDER_STATUS_META[order.status];
                 const contact = privateContacts[order.storeId];
                 const storeObj = stores.find((s) => s.id === order.storeId);
+                const groupKey = getOrderGroupKey(order.orderCode);
+                const groupOrders = ordersByGroupKey.get(groupKey) || [order];
+                const isBatchOrder = isMultiStoreOrderCode(order.orderCode) || groupOrders.length > 1;
+                const siblingStores = groupOrders
+                  .filter((o) => o.id !== order.id)
+                  .map((o) => o.storeName);
+                const quotingSiblingsCount = groupOrders.filter(
+                  (o) => o.id !== order.id && o.status === 'quoting',
+                ).length;
 
                 return (
                   <div
@@ -1070,6 +1114,18 @@ export function FleetOperatorView({
                           <span className="font-mono font-bold text-[#131642]">
                             #{order.orderCode}
                           </span>
+                          {isBatchOrder && (
+                            <span
+                              title={
+                                siblingStores.length > 0
+                                  ? `También incluye: ${siblingStores.join(', ')}`
+                                  : `Compra conjunta #${groupKey}`
+                              }
+                              className="px-2 py-0.5 rounded-md bg-[#131642] text-[#C6FF00] text-[10px] font-bold"
+                            >
+                              Compra conjunta · #{groupKey} ({groupOrders.length} tiendas)
+                            </span>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span>{formatTimestamp(order.createdAt)}</span>
                           <span aria-hidden="true">·</span>
@@ -1077,6 +1133,11 @@ export function FleetOperatorView({
                             {order.merchantNotified ? 'Comercio avisado' : 'Pendiente avisar al comercio'}
                           </span>
                         </div>
+                        {isBatchOrder && siblingStores.length > 0 && (
+                          <p className="text-[11px] font-semibold text-[#2D3282] mb-1">
+                            Misma entrega que: {siblingStores.join(' · ')}
+                          </p>
+                        )}
                         <h3 className="font-display text-lg font-bold text-[#131642]">
                           Retirar en: {order.storeName}
                         </h3>
@@ -1263,8 +1324,16 @@ export function FleetOperatorView({
                               : `Comisión asignada: ${formatMoney(order.deliveryFee)} · Total a tu cuenta: ${formatMoney(order.totalAmount)}`}
                           </p>
                           <p className="text-[#1E225B] mt-0.5">
-                            Productos {formatMoney(order.itemsSubtotal)} + envío ($1, $2, $3 o $5). Con +$5 el cliente paga{' '}
-                            <strong className="font-mono">{formatMoney(order.itemsSubtotal + 5)}</strong> a tu cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]}).
+                            {quotingSiblingsCount > 0 ? (
+                              <>
+                                Al fijar aquí se asigna <strong>un solo envío</strong> para toda la compra conjunta (las otras {quotingSiblingsCount} {quotingSiblingsCount === 1 ? 'parada queda' : 'paradas quedan'} en $0 de envío y podés ajustarlo si querés).
+                              </>
+                            ) : (
+                              <>
+                                Productos {formatMoney(order.itemsSubtotal)} + envío ($1, $2, $3 o $5). Con +$5 el cliente paga{' '}
+                                <strong className="font-mono">{formatMoney(order.itemsSubtotal + 5)}</strong> a tu cuenta ({PAYMENT_METHOD_LABELS[order.paymentMethod]}).
+                              </>
+                            )}
                           </p>
                         </div>
 

@@ -36,6 +36,7 @@ import {
 import { formatBcvRate, formatBs, useBcvRate } from '../lib/bcvRate';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { buildWhatsAppAdminCoordUrl, notifyAdminOrderByEmail } from '../lib/notifications';
+import { buildOrderCode, formatMultiStoreNote } from '../lib/orderGroups';
 import {
   BLUEPRINT_LIMITS,
   formatMoney,
@@ -62,7 +63,7 @@ interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   cart: CartItem[];
-  store: Store | null;
+  stores: Store[];
   user: User | null;
   customerOrders: Order[];
   operatorConfig: OperatorConfig | null;
@@ -82,7 +83,7 @@ export function CartDrawer({
   isOpen,
   onClose,
   cart,
-  store,
+  stores,
   user,
   customerOrders,
   operatorConfig,
@@ -250,6 +251,39 @@ export function CartDrawer({
     paymentMethod,
   ]);
 
+  const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores]);
+
+  const cartGroups = useMemo(() => {
+    const map = new Map<string, CartItem[]>();
+    const orderOfStoreIds: string[] = [];
+    for (const item of cart) {
+      const sid = item.product.storeId;
+      const existing = map.get(sid);
+      if (existing) {
+        existing.push(item);
+      } else {
+        map.set(sid, [item]);
+        orderOfStoreIds.push(sid);
+      }
+    }
+    return orderOfStoreIds.map((storeId) => {
+      const items = map.get(storeId) || [];
+      const storeObj = storeById.get(storeId) || null;
+      const subtotal = Number(
+        items
+          .reduce((acc, it) => acc + calculateLinePrice(it.product.price, it.quantity), 0)
+          .toFixed(2),
+      );
+      return { storeId, store: storeObj, items, subtotal };
+    });
+  }, [cart, storeById]);
+
+  const isMultiStore = cartGroups.length > 1;
+  const closedStoreGroup = cartGroups.find((g) => !g.store || !g.store.isOpen) || null;
+  const editingWeightStore = editingWeightItem
+    ? storeById.get(editingWeightItem.product.storeId) || null
+    : null;
+
   if (!isOpen) return null;
 
   const itemsSubtotal = Number(
@@ -288,9 +322,11 @@ export function CartDrawer({
       setFormError('Iniciá sesión con Google en 1 clic para confirmar tu pedido.');
       return;
     }
-    if (!store || cart.length === 0) return;
-    if (!store.isOpen) {
-      setFormError('Este comercio acaba de cerrar y no está recibiendo pedidos.');
+    if (cart.length === 0 || cartGroups.length === 0) return;
+    if (closedStoreGroup) {
+      setFormError(
+        `${closedStoreGroup.store ? closedStoreGroup.store.name : 'Uno de los comercios'} acaba de cerrar y no está recibiendo pedidos. Quitá sus productos para continuar.`,
+      );
       return;
     }
 
@@ -320,77 +356,118 @@ export function CartDrawer({
     }
 
     setSubmitting(true);
-    const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const orderCode = `BM-${String(Date.now()).slice(-4)}`;
+    const timestamp = Date.now();
+    const baseCode = `BM-${String(timestamp).slice(-4)}`;
     const subtotalFixed = Number(itemsSubtotal.toFixed(2));
-    const boundedItems = cart.slice(0, BLUEPRINT_LIMITS.MAX_ORDER_ITEMS).map((c) => ({
-      productId: c.product.id,
-      name: sanitizeText(c.product.name, BLUEPRINT_LIMITS.NAME_MAX),
-      unit: sanitizeText(c.product.unit, BLUEPRINT_LIMITS.UNIT_MAX),
-      price: Number(c.product.price),
-      quantity: c.quantity,
-    }));
+    const combinedItemsForEmail: Order['items'] = [];
+    let lastAttemptedOrderId = '';
 
     try {
-      await setDoc(doc(db, 'orders', orderId), {
-        orderCode,
-        storeId: store.id,
-        storeName: sanitizeText(store.name, BLUEPRINT_LIMITS.NAME_MAX),
-        merchantUid: store.merchantUid || '',
-        customerId: user.uid,
-        customerName: cleanName,
-        customerPhone: cleanPhone,
-        customerAddress: cleanAddress,
-        customerSector: cleanSector,
-        customerCoords: cleanCoords,
-        customerNotes: cleanNotes,
-        paymentMethod,
-        items: boundedItems,
-        itemsSubtotal: subtotalFixed,
-        deliveryFee: 0,
-        totalAmount: subtotalFixed,
-        status: 'quoting',
-        merchantNotified: false,
-        paymentReference: '',
-        paymentReceiptPhoto: '',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      for (let idx = 0; idx < cartGroups.length; idx++) {
+        const group = cartGroups[idx];
+        const storeObj = group.store;
+        if (!storeObj) continue;
 
-      if (cleanChatMsg.length > 0) {
-        const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        try {
-          await setDoc(doc(db, 'orders', orderId, 'messages', msgId), {
-            orderId,
-            customerId: user.uid,
-            senderId: user.uid,
-            senderName: cleanName,
-            senderRole: 'customer',
-            text: cleanChatMsg,
-            createdAt: serverTimestamp(),
+        const orderId = `ord_${timestamp}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+        lastAttemptedOrderId = orderId;
+        const orderCode = buildOrderCode(baseCode, idx, cartGroups.length);
+        const groupSubtotal = Number(group.subtotal.toFixed(2));
+        const cleanStoreName = sanitizeText(storeObj.name, BLUEPRINT_LIMITS.NAME_MAX);
+        const groupNotes = formatMultiStoreNote(
+          cleanNotes,
+          baseCode,
+          cartGroups.length,
+          BLUEPRINT_LIMITS.NOTES_MAX,
+        );
+        const boundedItems = group.items.slice(0, BLUEPRINT_LIMITS.MAX_ORDER_ITEMS).map((c) => ({
+          productId: c.product.id,
+          name: sanitizeText(c.product.name, BLUEPRINT_LIMITS.NAME_MAX),
+          unit: sanitizeText(c.product.unit, BLUEPRINT_LIMITS.UNIT_MAX),
+          price: Number(c.product.price),
+          quantity: c.quantity,
+        }));
+
+        await setDoc(doc(db, 'orders', orderId), {
+          orderCode,
+          storeId: storeObj.id,
+          storeName: cleanStoreName,
+          merchantUid: storeObj.merchantUid || '',
+          customerId: user.uid,
+          customerName: cleanName,
+          customerPhone: cleanPhone,
+          customerAddress: cleanAddress,
+          customerSector: cleanSector,
+          customerCoords: cleanCoords,
+          customerNotes: groupNotes,
+          paymentMethod,
+          items: boundedItems,
+          itemsSubtotal: groupSubtotal,
+          deliveryFee: 0,
+          totalAmount: groupSubtotal,
+          status: 'quoting',
+          merchantNotified: false,
+          paymentReference: '',
+          paymentReceiptPhoto: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        for (const item of boundedItems) {
+          combinedItemsForEmail.push({
+            ...item,
+            name: isMultiStore
+              ? sanitizeText(`[${cleanStoreName}] ${item.name}`, BLUEPRINT_LIMITS.NAME_MAX)
+              : item.name,
           });
-        } catch (chatErr) {
-          console.error('Error sending initial order chat message:', chatErr);
+        }
+
+        // Attach the customer's optional initial location chat message to the primary order
+        if (idx === 0 && cleanChatMsg.length > 0) {
+          const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          try {
+            await setDoc(doc(db, 'orders', orderId, 'messages', msgId), {
+              orderId,
+              customerId: user.uid,
+              senderId: user.uid,
+              senderName: cleanName,
+              senderRole: 'customer',
+              text: cleanChatMsg,
+              createdAt: serverTimestamp(),
+            });
+          } catch (chatErr) {
+            console.error('Error sending initial order chat message:', chatErr);
+          }
         }
       }
 
       try {
         const idToken = await user.getIdToken();
+        const combinedStoreName = isMultiStore
+          ? sanitizeText(
+              `${cartGroups.length} tiendas: ${cartGroups.map((g) => g.store?.name || 'Tienda').join(' + ')}`,
+              BLUEPRINT_LIMITS.NAME_MAX,
+            )
+          : sanitizeText(cartGroups[0]?.store?.name || '', BLUEPRINT_LIMITS.NAME_MAX);
         void notifyAdminOrderByEmail(idToken, {
           eventType: 'new_order',
-          orderCode,
-          storeName: sanitizeText(store.name, BLUEPRINT_LIMITS.NAME_MAX),
+          orderCode: baseCode,
+          storeName: combinedStoreName,
           customerName: cleanName,
           customerPhone: cleanPhone,
           customerSector: cleanSector,
           customerAddress: cleanAddress,
           customerCoords: cleanCoords,
-          customerNotes: cleanNotes,
+          customerNotes: formatMultiStoreNote(
+            cleanNotes,
+            baseCode,
+            cartGroups.length,
+            BLUEPRINT_LIMITS.NOTES_MAX,
+          ),
           paymentMethod: PAYMENT_METHOD_LABELS[paymentMethod] || paymentMethod,
           itemsSubtotal: subtotalFixed,
           deliveryFee: 0,
           totalAmount: subtotalFixed,
-          items: boundedItems,
+          items: combinedItemsForEmail.slice(0, BLUEPRINT_LIMITS.MAX_ORDER_ITEMS),
         });
       } catch {
         // Non-blocking notification
@@ -413,10 +490,10 @@ export function CartDrawer({
       setInitialChatMessage('');
       setCustomerNotes('');
       onClearCart();
-      onOrderSuccess(orderCode);
+      onOrderSuccess(baseCode);
     } catch (err) {
       try {
-        handleFirestoreError(err, OperationType.CREATE, `orders/${orderId}`);
+        handleFirestoreError(err, OperationType.CREATE, `orders/${lastAttemptedOrderId || 'batch'}`);
       } catch {
         // Structured error already logged by handleFirestoreError
       }
@@ -448,9 +525,11 @@ export function CartDrawer({
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#D6CCFF] bg-[#EDE7FF]/40 flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-bold text-[#131642]">Tu carrito</h2>
-            {store && (
+            {cartGroups.length > 0 && (
               <p className="text-xs text-[#2D3282] font-medium mt-0.5">
-                {store.name} · Precio real de tienda
+                {isMultiStore
+                  ? `${cartGroups.length} tiendas en tu carrito · Un solo pago`
+                  : `${cartGroups[0].store?.name || 'Comercio'} · Precio real de tienda`}
               </p>
             )}
           </div>
@@ -465,98 +544,132 @@ export function CartDrawer({
 
         {/* Drawer Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6">
-          {cart.length === 0 || !store ? (
+          {cart.length === 0 || cartGroups.length === 0 ? (
             <div className="py-16 text-center">
               <ShoppingCart className="w-10 h-10 text-[#8B7CE8] mx-auto mb-3" />
               <p className="font-display text-base font-semibold text-[#131642] mb-1">
                 Tu carrito está vacío
               </p>
               <p className="text-sm text-[#5B5988] max-w-xs mx-auto">
-                Elegí una verdulería, bodega o local de comida rápida y sumá productos al precio exacto del local.
+                Sumá productos de una o varias tiendas al mismo carrito y pagá todo junto en un solo envío.
               </p>
             </div>
           ) : (
             <>
-              {/* Line Items */}
-              <div className="divide-y divide-[#E3DBFF] border-b border-[#D6CCFF] pb-4">
-                {cart.map((item) => {
-                  const { product, quantity } = item;
-                  const byWeight = isSoldByWeight(product, store.category);
-                  const step = byWeight ? WEIGHT_STEP_KG : 1;
-                  const willRemove = byWeight ? quantity <= WEIGHT_STEP_KG + 0.001 : quantity <= 1;
-
+              {/* Line Items Grouped by Store */}
+              <div className="space-y-4 border-b border-[#D6CCFF] pb-4">
+                {cartGroups.map((group) => {
+                  const groupStoreClosed = !group.store || !group.store.isOpen;
                   return (
-                    <div key={product.id} className="py-3 flex items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#EDE7FF] border border-[#C9BDFF] shrink-0">
-                          <ProductVisual
-                            imageKey={product.imageKey}
-                            customPhoto={product.customPhoto}
-                            category={product.category}
-                            name={product.name}
-                            unit={product.unit}
-                            compact
-                          />
-                        </div>
+                    <div
+                      key={group.storeId}
+                      className={`rounded-xl border overflow-hidden ${
+                        groupStoreClosed
+                          ? 'border-red-300 bg-red-50/40'
+                          : 'border-[#C9BDFF] bg-[#F7F4FF]'
+                      }`}
+                    >
+                      <div className="px-3 py-2 bg-[#EDE7FF]/80 border-b border-[#D6CCFF] flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-[#131642] truncate">
-                            {product.name}
+                          <p className="text-xs font-bold text-[#131642] truncate">
+                            {group.store?.name || 'Comercio'}
                           </p>
-                          <p className="text-xs text-[#5B5988] font-mono tabular-nums">
-                            {formatMoney(product.price)} {byWeight ? '/ kg' : `· ${product.unit}`}
-                          </p>
-                          {byWeight && (
-                            <button
-                              type="button"
-                              onClick={() => setEditingWeightItem(item)}
-                              className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D3282] hover:text-[#3F6212] underline underline-offset-2"
-                            >
-                              <Scale className="w-3 h-3" />
-                              Cambiar peso ({formatWeightKg(quantity)})
-                            </button>
+                          {groupStoreClosed && (
+                            <p className="text-[11px] font-semibold text-red-700">
+                              Local cerrado — quitá estos productos para enviar
+                            </p>
                           )}
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="inline-flex items-center border border-[#C4B5FD] rounded-lg bg-[#EDE7FF]">
-                          <button
-                            type="button"
-                            onClick={() => onUpdateQty(product.id, -step)}
-                            aria-label={`Restar ${product.name}`}
-                            className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-l-lg"
-                          >
-                            {willRemove ? (
-                              <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                            ) : (
-                              <Minus className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          {byWeight ? (
-                            <button
-                              type="button"
-                              onClick={() => setEditingWeightItem(item)}
-                              title="Cambiar peso"
-                              className="min-w-[3.2rem] px-1 text-center text-[11px] font-mono font-bold text-[#131642] tabular-nums hover:text-[#2D3282]"
-                            >
-                              {formatWeightKg(quantity)}
-                            </button>
-                          ) : (
-                            <span className="w-6 text-center text-xs font-mono font-semibold text-[#131642] tabular-nums">
-                              {quantity}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onUpdateQty(product.id, step)}
-                            aria-label={`Sumar ${product.name}`}
-                            className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-r-lg"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <span className="text-sm font-mono font-semibold text-[#131642] tabular-nums w-16 text-right">
-                          {formatMoney(calculateLinePrice(product.price, quantity))}
+                        <span className="font-mono text-xs font-bold text-[#2D3282] tabular-nums shrink-0">
+                          {formatMoney(group.subtotal)}
                         </span>
+                      </div>
+
+                      <div className="divide-y divide-[#E3DBFF] px-3">
+                        {group.items.map((item) => {
+                          const { product, quantity } = item;
+                          const byWeight = isSoldByWeight(product, group.store?.category);
+                          const step = byWeight ? WEIGHT_STEP_KG : 1;
+                          const willRemove = byWeight
+                            ? quantity <= WEIGHT_STEP_KG + 0.001
+                            : quantity <= 1;
+
+                          return (
+                            <div key={product.id} className="py-2.5 flex items-center justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#EDE7FF] border border-[#C9BDFF] shrink-0">
+                                  <ProductVisual
+                                    imageKey={product.imageKey}
+                                    customPhoto={product.customPhoto}
+                                    category={product.category}
+                                    name={product.name}
+                                    unit={product.unit}
+                                    compact
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-[#131642] truncate">
+                                    {product.name}
+                                  </p>
+                                  <p className="text-xs text-[#5B5988] font-mono tabular-nums">
+                                    {formatMoney(product.price)} {byWeight ? '/ kg' : `· ${product.unit}`}
+                                  </p>
+                                  {byWeight && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingWeightItem(item)}
+                                      className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2D3282] hover:text-[#3F6212] underline underline-offset-2"
+                                    >
+                                      <Scale className="w-3 h-3" />
+                                      Cambiar peso ({formatWeightKg(quantity)})
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <div className="inline-flex items-center border border-[#C4B5FD] rounded-lg bg-[#EDE7FF]">
+                                  <button
+                                    type="button"
+                                    onClick={() => onUpdateQty(product.id, -step)}
+                                    aria-label={`Restar ${product.name}`}
+                                    className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-l-lg"
+                                  >
+                                    {willRemove ? (
+                                      <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                                    ) : (
+                                      <Minus className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                  {byWeight ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingWeightItem(item)}
+                                      title="Cambiar peso"
+                                      className="min-w-[3.2rem] px-1 text-center text-[11px] font-mono font-bold text-[#131642] tabular-nums hover:text-[#2D3282]"
+                                    >
+                                      {formatWeightKg(quantity)}
+                                    </button>
+                                  ) : (
+                                    <span className="w-6 text-center text-xs font-mono font-semibold text-[#131642] tabular-nums">
+                                      {quantity}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => onUpdateQty(product.id, step)}
+                                    aria-label={`Sumar ${product.name}`}
+                                    className="w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center text-[#131642] hover:bg-[#F7F4FF] rounded-r-lg"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                                <span className="text-sm font-mono font-semibold text-[#131642] tabular-nums w-16 text-right">
+                                  {formatMoney(calculateLinePrice(product.price, quantity))}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -566,7 +679,11 @@ export function CartDrawer({
               {/* Price Transparency Breakdown */}
               <div className="bg-[#EDE7FF]/70 border border-[#C4B5FD]/80 rounded-xl p-4 space-y-2.5 text-sm">
                 <div className="flex items-center justify-between text-[#43426F]">
-                  <span>Productos (100% para el comercio)</span>
+                  <span>
+                    {isMultiStore
+                      ? `Productos (${cartGroups.length} tiendas)`
+                      : 'Productos (100% para el comercio)'}
+                  </span>
                   <span className="font-mono tabular-nums text-[#131642]">
                     {formatMoney(itemsSubtotal)}
                   </span>
@@ -1017,16 +1134,22 @@ export function CartDrawer({
         </div>
 
         {/* Drawer Footer */}
-        {cart.length > 0 && store && user && user.emailVerified && (
+        {cart.length > 0 && cartGroups.length > 0 && user && user.emailVerified && (
           <div className="p-5 border-t border-[#D6CCFF] bg-[#F7F4FF]">
             <button
               type="submit"
               form="checkout-form"
-              disabled={submitting}
+              disabled={submitting || Boolean(closedStoreGroup)}
               className="w-full py-3 px-4 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg shadow-sm shadow-[#131642]/15 transition-all disabled:opacity-60 flex items-center justify-between gap-2"
             >
               <span className="truncate">
-                {submitting ? 'Enviando pedido...' : 'Enviar pedido y pedir tarifa'}
+                {submitting
+                  ? 'Enviando pedido...'
+                  : closedStoreGroup
+                    ? 'Quitá el local cerrado'
+                    : isMultiStore
+                      ? `Enviar pedido (${cartGroups.length} tiendas)`
+                      : 'Enviar pedido y pedir tarifa'}
               </span>
               <span className="font-mono tabular-nums text-[#C6FF00] shrink-0">
                 {formatMoney(itemsSubtotal)} + envío
@@ -1038,7 +1161,7 @@ export function CartDrawer({
 
       <WeightPickerModal
         product={editingWeightItem?.product || null}
-        store={store}
+        store={editingWeightStore}
         initialQty={editingWeightItem?.quantity || 0}
         onClose={() => setEditingWeightItem(null)}
         onConfirm={(prod, qtyKg) => onSetCartQty(prod, qtyKg)}

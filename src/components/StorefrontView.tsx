@@ -41,13 +41,11 @@ interface StorefrontViewProps {
   products: Product[];
   loading: boolean;
   cart: CartItem[];
-  cartStoreId: string | null;
   selectedStoreId: string | null;
   onSelectStore: (storeId: string | null) => void;
   onAddToCart: (product: Product, qty?: number) => void;
   onSetCartQty: (product: Product, qty: number) => void;
   onUpdateQty: (productId: string, delta: number) => void;
-  onClearCartAndAdd: (product: Product, qty?: number) => void;
   onOpenCart: () => void;
   onNavigateToFleet: (storeId?: string) => void;
   isAdmin?: boolean;
@@ -66,13 +64,11 @@ export function StorefrontView({
   products,
   loading,
   cart,
-  cartStoreId,
   selectedStoreId,
   onSelectStore,
   onAddToCart,
   onSetCartQty,
   onUpdateQty,
-  onClearCartAndAdd,
   onOpenCart,
   onNavigateToFleet,
   isAdmin = false,
@@ -82,8 +78,6 @@ export function StorefrontView({
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [productSearch, setProductSearch] = useState('');
   const [productCategory, setProductCategory] = useState<'all' | ProductCategory>('all');
-  const [pendingSwitchProduct, setPendingSwitchProduct] = useState<Product | null>(null);
-  const [pendingSwitchQty, setPendingSwitchQty] = useState<number>(1);
   const [weightPickerTarget, setWeightPickerTarget] = useState<{
     product: Product;
     store: Store;
@@ -172,39 +166,33 @@ export function StorefrontView({
     return cart.find((item) => item.product.id === productId)?.quantity || 0;
   };
 
+  const cartStoreIds = useMemo(
+    () => Array.from(new Set(cart.map((item) => item.product.storeId))),
+    [cart],
+  );
+  const cartCount = cart.reduce(
+    (acc, item) => acc + (Number.isInteger(item.quantity) && item.quantity >= 1 ? item.quantity : 1),
+    0,
+  );
+  const cartSubtotal = Number(
+    cart.reduce((acc, item) => acc + calculateLinePrice(item.product.price, item.quantity), 0).toFixed(2),
+  );
+
   const handleProductAdd = (product: Product, store?: Store | null, forceQty?: number) => {
     const resolvedStore = store || storesById.get(product.storeId) || null;
     if (forceQty === undefined && isSoldByWeight(product, resolvedStore?.category) && resolvedStore) {
       setWeightPickerTarget({ product, store: resolvedStore });
       return;
     }
-    const nextQty = forceQty ?? 1;
-    if (cartStoreId && cartStoreId !== product.storeId && cart.length > 0) {
-      setPendingSwitchProduct(product);
-      setPendingSwitchQty(nextQty);
-      return;
-    }
-    onAddToCart(product, nextQty);
+    onAddToCart(product, forceQty ?? 1);
   };
 
   const handleWeightConfirm = (product: Product, qtyKg: number) => {
-    if (cartStoreId && cartStoreId !== product.storeId && cart.length > 0) {
-      setPendingSwitchProduct(product);
-      setPendingSwitchQty(qtyKg);
-      return;
-    }
     onSetCartQty(product, qtyKg);
   };
 
   if (selectedStore) {
-    const cartCount = cart.reduce(
-      (acc, item) => acc + (Number.isInteger(item.quantity) && item.quantity >= 1 ? item.quantity : 1),
-      0,
-    );
-    const cartSubtotal = Number(
-      cart.reduce((acc, item) => acc + calculateLinePrice(item.product.price, item.quantity), 0).toFixed(2),
-    );
-    const hasCartInThisStore = cartCount > 0 && cartStoreId === selectedStore.id;
+    const hasCart = cartCount > 0;
 
     return (
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-36 md:pb-28 animate-bx-enter">
@@ -215,7 +203,6 @@ export function StorefrontView({
               onSelectStore(null);
               setProductSearch('');
               setProductCategory('all');
-              setPendingSwitchProduct(null);
             }}
             className="inline-flex items-center gap-2 text-sm font-semibold text-[#2D3282] hover:text-[#131642] transition-colors py-1.5 min-h-[40px]"
           >
@@ -233,7 +220,7 @@ export function StorefrontView({
               </button>
             )}
 
-            {hasCartInThisStore && (
+            {hasCart && (
               <button
                 onClick={onOpenCart}
                 className="hidden sm:inline-flex items-center gap-2.5 px-4 py-2 bx-gradient-brand bx-gradient-brand-hover text-white text-sm font-semibold rounded-lg shadow-sm shadow-[#131642]/15 transition-all whitespace-nowrap shrink-0"
@@ -298,36 +285,6 @@ export function StorefrontView({
             </div>
           </div>
         </div>
-
-        {/* Cart Switch Confirmation Banner (No window.confirm) */}
-        {pendingSwitchProduct && (
-          <div className="mb-6 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="text-sm text-amber-900">
-              <strong className="font-semibold">Tenés productos de otro comercio en tu carrito.</strong>{' '}
-              Cada moto retira de un comercio por pedido para llegar más rápido. ¿Querés vaciar el carrito actual y agregar{' '}
-              <span className="font-medium">{pendingSwitchProduct.name}</span>?
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => setPendingSwitchProduct(null)}
-                className="px-3 py-1.5 text-xs font-medium text-[#2E2D59] bg-[#F7F4FF] border border-[#C9BDFF] rounded-lg hover:bg-[#EDE7FF]"
-              >
-                Mantener actual
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onClearCartAndAdd(pendingSwitchProduct, pendingSwitchQty);
-                  setPendingSwitchProduct(null);
-                  setPendingSwitchQty(1);
-                }}
-                className="px-3 py-1.5 text-xs font-semibold text-white bx-gradient-brand rounded-lg hover:opacity-95"
-              >
-                Iniciar pedido aquí
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Filter & Search Toolbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
@@ -595,7 +552,7 @@ export function StorefrontView({
         )}
 
         {/* Sticky Bottom Cart Bar positioned above mobile bottom nav */}
-        {hasCartInThisStore && (
+        {hasCart && (
           <div className="fixed bottom-[68px] md:bottom-4 left-3.5 right-3.5 sm:left-4 sm:right-4 z-30 flex justify-center pointer-events-none animate-bx-enter">
             <button
               type="button"
@@ -609,7 +566,9 @@ export function StorefrontView({
                     {cartCount === 1 ? '1 producto seleccionado' : `${cartCount} productos seleccionados`}
                   </p>
                   <p className="text-[11px] text-[#DDD6FE] truncate">
-                    {selectedStore.name} · Tocá para pedir
+                    {cartStoreIds.length > 1
+                      ? `${cartStoreIds.length} tiendas en tu carrito · Un solo pago`
+                      : `${storesById.get(cartStoreIds[0])?.name || selectedStore.name} · Podés sumar de otras tiendas`}
                   </p>
                 </div>
               </div>
@@ -737,37 +696,6 @@ export function StorefrontView({
             </button>
           </div>
         </div>
-
-        {/* Cart Switch Confirmation Banner when adding from global search */}
-        {pendingSwitchProduct && (
-          <div className="mb-5 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="text-sm text-amber-900">
-              <strong className="font-semibold">Tenés productos de otro comercio en tu carrito.</strong>{' '}
-              Cada moto retira de un comercio por pedido. ¿Querés vaciar el carrito actual y agregar{' '}
-              <span className="font-medium">{pendingSwitchProduct.name}</span>?
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setPendingSwitchProduct(null)}
-                className="px-3 py-1.5 text-xs font-medium text-[#2E2D59] bg-[#F7F4FF] border border-[#C9BDFF] rounded-lg hover:bg-[#E2DAFF]"
-              >
-                Mantener actual
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onClearCartAndAdd(pendingSwitchProduct, pendingSwitchQty);
-                  setPendingSwitchProduct(null);
-                  setPendingSwitchQty(1);
-                }}
-                className="px-3 py-1.5 text-xs font-semibold text-white bx-gradient-brand rounded-lg hover:opacity-95"
-              >
-                Iniciar pedido aquí
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Global Article Search Results */}
         {normalizedQuery && matchedProducts.length > 0 && (
@@ -1106,6 +1034,34 @@ export function StorefrontView({
           </div>
         </div>
       </section>
+
+      {/* Sticky Bottom Cart Bar when browsing multiple stores */}
+      {cartCount > 0 && (
+        <div className="fixed bottom-[68px] md:bottom-4 left-3.5 right-3.5 sm:left-4 sm:right-4 z-30 flex justify-center pointer-events-none animate-bx-enter">
+          <button
+            type="button"
+            onClick={onOpenCart}
+            className="pointer-events-auto w-full max-w-lg bx-gradient-brand bx-gradient-brand-hover text-white rounded-xl px-4 sm:px-5 py-3 sm:py-3.5 shadow-xl shadow-[#131642]/25 border border-[#A78BFA]/30 flex items-center justify-between gap-3 sm:gap-4 transition-all active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
+              <ShoppingCart className="w-5 h-5 text-[#C6FF00] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate">
+                  {cartCount === 1 ? '1 producto en tu carrito' : `${cartCount} productos en tu carrito`}
+                </p>
+                <p className="text-[11px] text-[#DDD6FE] truncate">
+                  {cartStoreIds.length > 1
+                    ? `${cartStoreIds.length} tiendas · Todo en un solo pago`
+                    : `${storesById.get(cartStoreIds[0])?.name || 'Local'} · Podés seguir sumando tiendas`}
+                </p>
+              </div>
+            </div>
+            <span className="font-mono text-sm font-bold text-[#C6FF00] tabular-nums shrink-0">
+              {formatMoney(cartSubtotal)} →
+            </span>
+          </button>
+        </div>
+      )}
 
       <WeightPickerModal
         product={weightPickerTarget?.product || null}

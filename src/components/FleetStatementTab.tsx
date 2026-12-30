@@ -19,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatBcvDate, formatBcvRate, formatBs, useBcvRate } from '../lib/bcvRate';
+import { getOrderGroupKey, isMultiStoreOrderCode } from '../lib/orderGroups';
 import { calculateLinePrice, formatOrderItemQty } from '../lib/weightPricing';
 import {
   formatMoney,
@@ -801,6 +802,11 @@ export function FleetStatementTab({
                         <span className="font-mono font-extrabold text-[#131642]">
                           #{order.orderCode}
                         </span>
+                        {isMultiStoreOrderCode(order.orderCode) && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#131642] text-[#C6FF00] text-[10px] font-bold">
+                            Conjunta #{getOrderGroupKey(order.orderCode)}
+                          </span>
+                        )}
                         <span className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${meta.toneClass}`}>
                           {meta.shortLabel}
                         </span>
