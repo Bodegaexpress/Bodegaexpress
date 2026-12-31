@@ -5,10 +5,8 @@ import {
   ArrowLeft,
   Bike,
   Camera,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   ExternalLink,
   Lock,
   LogIn,
@@ -25,7 +23,6 @@ import {
   formatBcvDate,
   formatBcvRate,
   formatBs,
-  formatBsPlain,
   useBcvRate,
 } from '../lib/bcvRate';
 import { compressImageFileToDataUrl } from '../lib/imageUpload';
@@ -48,6 +45,7 @@ import {
 import { type AuthModalMode } from './AuthModal';
 import { EmailVerificationNotice } from './EmailVerificationNotice';
 import { OrderLocationChat } from './OrderLocationChat';
+import { PaymentDetailsCard } from './PaymentDetailsCard';
 
 interface CustomerOrdersViewProps {
   user: User | null;
@@ -98,7 +96,7 @@ export function CustomerOrdersView({
 }: CustomerOrdersViewProps) {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState('');
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [selectedPayMethods, setSelectedPayMethods] = useState<Record<string, PaymentMethod>>({});
   const [refInputs, setRefInputs] = useState<Record<string, string>>(() => readPaymentRefDrafts());
   const [captureInputs, setCaptureInputs] = useState<Record<string, string>>({});
   const [proofErrors, setProofErrors] = useState<Record<string, string>>({});
@@ -125,16 +123,6 @@ export function CustomerOrdersView({
       }
       return next;
     });
-  };
-
-  const handleCopyAccount = async (key: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2200);
-    } catch {
-      // Clipboard blocked in restricted iframe
-    }
   };
 
   const getAccountDetail = (method: PaymentMethod): string => {
@@ -871,127 +859,87 @@ export function CustomerOrdersView({
                             en efectivo al recibir el pedido.
                           </p>
                         ) : (
-                          <div className="space-y-2.5">
-                            {getAccountDetail(order.paymentMethod) ? (
-                              <div className="bg-[#EDE7FF] border border-[#C4B5FD] rounded-xl p-3.5 space-y-2.5">
-                                <p className="text-xs sm:text-sm font-medium text-[#131642] whitespace-pre-wrap break-words leading-relaxed">
-                                  {getAccountDetail(order.paymentMethod)}
-                                </p>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleCopyAccount(
-                                        `${groupKey}-${order.paymentMethod}`,
-                                        getAccountDetail(order.paymentMethod),
-                                      )
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#131642] text-white rounded-lg hover:bg-[#1E225B] shrink-0"
-                                  >
-                                    {copiedKey === `${groupKey}-${order.paymentMethod}` ? (
-                                      <>
-                                        <Check className="w-3.5 h-3.5 text-[#C6FF00]" />
-                                        Datos copiados
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Copy className="w-3.5 h-3.5 text-[#C6FF00]" />
-                                        Copiar datos
-                                      </>
-                                    )}
-                                  </button>
+                          (() => {
+                            const configuredMethods = (
+                              ['pago_movil', 'transferencia', 'zelle', 'binance'] as PaymentMethod[]
+                            ).filter((m) => Boolean(getAccountDetail(m)));
+                            const activeMethod: PaymentMethod =
+                              selectedPayMethods[groupKey] &&
+                              getAccountDetail(selectedPayMethods[groupKey])
+                                ? selectedPayMethods[groupKey]
+                                : getAccountDetail(order.paymentMethod)
+                                  ? order.paymentMethod
+                                  : configuredMethods[0] || order.paymentMethod;
+                            const activeDetail = getAccountDetail(activeMethod);
 
-                                  {bcvRate && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        void handleCopyAccount(
-                                          `${groupKey}-amount-bs`,
-                                          formatBsPlain(group.combinedTotalAmount, bcvRate),
-                                        )
-                                      }
-                                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#C6FF00] text-[#131642] rounded-lg hover:bg-[#D7FF47] shrink-0"
-                                    >
-                                      {copiedKey === `${groupKey}-amount-bs` ? (
-                                        <>
-                                          <Check className="w-3.5 h-3.5" />
-                                          Bolívares copiados
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Copy className="w-3.5 h-3.5" />
-                                          Copiar {formatBs(group.combinedTotalAmount, bcvRate)}
-                                        </>
-                                      )}
-                                    </button>
-                                  )}
+                            return (
+                              <div className="space-y-3">
+                                {configuredMethods.length > 1 && (
+                                  <div className="space-y-1.5">
+                                    <p className="text-[11px] font-semibold text-[#43426F]">
+                                      Elegí cómo querés pagar:
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-1 p-1 bg-[#DDD5FF]/80 border border-[#C4B5FD] rounded-xl w-fit">
+                                      {configuredMethods.map((methodKey) => {
+                                        const isSelected = activeMethod === methodKey;
+                                        return (
+                                          <button
+                                            key={methodKey}
+                                            type="button"
+                                            onClick={() =>
+                                              setSelectedPayMethods((prev) => ({
+                                                ...prev,
+                                                [groupKey]: methodKey,
+                                              }))
+                                            }
+                                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 min-h-[34px] ${
+                                              isSelected
+                                                ? 'bg-[#131642] text-[#C6FF00] shadow-xs'
+                                                : 'text-[#2E2D59] hover:text-[#131642] hover:bg-white/60'
+                                            }`}
+                                          >
+                                            {PAYMENT_METHOD_LABELS[methodKey]}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
 
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleCopyAccount(
-                                        `${groupKey}-amount`,
-                                        String(group.combinedTotalAmount),
-                                      )
-                                    }
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-[#F7F4FF] border border-[#C4B5FD] text-[#131642] rounded-lg hover:bg-[#DDD5FF] shrink-0"
-                                  >
-                                    {copiedKey === `${groupKey}-amount` ? (
-                                      <>
-                                        <Check className="w-3.5 h-3.5 text-[#3F6212]" />
-                                        USD copiado
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Copy className="w-3.5 h-3.5" />
-                                        Copiar {formatMoney(group.combinedTotalAmount)}
-                                      </>
+                                {activeDetail ? (
+                                  <PaymentDetailsCard
+                                    method={activeMethod}
+                                    rawDetail={activeDetail}
+                                    totalAmountUsd={group.combinedTotalAmount}
+                                    bcvRate={bcvRate}
+                                  />
+                                ) : (
+                                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-2">
+                                    <p>
+                                      El administrador todavía no cargó los datos de{' '}
+                                      <strong>{PAYMENT_METHOD_LABELS[order.paymentMethod]}</strong> en Flota Moto.
+                                      Solicitalos por el chat de abajo o WhatsApp para completar tu pago de{' '}
+                                      <strong className="font-mono">
+                                        {formatMoney(group.combinedTotalAmount)}
+                                      </strong>.
+                                    </p>
+                                    {operatorConfig?.adminWhatsapp && (
+                                      <a
+                                        href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp, displayOrderForLinks)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bx-gradient-brand text-white font-semibold rounded-lg"
+                                      >
+                                        <MessageCircle className="w-3.5 h-3.5" />
+                                        Pedir datos por WhatsApp
+                                        <ExternalLink className="w-3 h-3" />
+                                      </a>
                                     )}
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-2">
-                                <p>
-                                  El administrador todavía no cargó los datos de{' '}
-                                  <strong>{PAYMENT_METHOD_LABELS[order.paymentMethod]}</strong> en Flota Moto.
-                                  Solicitalos por el chat de abajo o WhatsApp para completar tu pago de{' '}
-                                  <strong className="font-mono">
-                                    {formatMoney(group.combinedTotalAmount)}
-                                  </strong>.
-                                </p>
-                                {operatorConfig?.adminWhatsapp && (
-                                  <a
-                                    href={buildWhatsAppAdminCoordUrl(operatorConfig.adminWhatsapp, displayOrderForLinks)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bx-gradient-brand text-white font-semibold rounded-lg"
-                                  >
-                                    <MessageCircle className="w-3.5 h-3.5" />
-                                    Pedir datos por WhatsApp
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
+                                  </div>
                                 )}
                               </div>
-                            )}
-
-                            {/* Show any other configured accounts in case customer prefers another option */}
-                            {operatorConfig && (
-                              <div className="flex flex-wrap gap-2 text-[11px] text-[#43426F]">
-                                {(['pago_movil', 'transferencia', 'zelle', 'binance'] as PaymentMethod[])
-                                  .filter((m) => m !== order.paymentMethod && Boolean(getAccountDetail(m)))
-                                  .map((altMethod) => (
-                                    <div
-                                      key={altMethod}
-                                      className="bg-[#EDE7FF]/70 border border-[#C4B5FD] rounded-md px-2.5 py-1.5"
-                                    >
-                                      <strong className="text-[#131642]">{PAYMENT_METHOD_LABELS[altMethod]}:</strong>{' '}
-                                      <span>{getAccountDetail(altMethod)}</span>
-                                    </div>
-                                  ))}
-                              </div>
-                            )}
-                          </div>
+                            );
+                          })()
                         )}
 
                         {operatorConfig?.paymentNotes && (

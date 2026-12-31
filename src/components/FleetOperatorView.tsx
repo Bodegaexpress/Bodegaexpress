@@ -56,6 +56,14 @@ import {
   requestBrowserNotificationPermission,
 } from '../lib/notifications';
 import { getOrderGroupKey, isMultiStoreOrderCode } from '../lib/orderGroups';
+import {
+  formatPagoMovilString,
+  hasPagoMovilData,
+  parsePagoMovil,
+  sanitizeMultilineText,
+  VE_BANKS,
+  type PagoMovilDetails,
+} from '../lib/paymentDetails';
 import { seedStarterStores } from '../lib/seedStarterData';
 import {
   calculateLinePrice,
@@ -87,6 +95,7 @@ import {
 import { FleetDriversTab } from './FleetDriversTab';
 import { FleetStatementTab } from './FleetStatementTab';
 import { OrderLocationChat } from './OrderLocationChat';
+import { PaymentDetailsCard } from './PaymentDetailsCard';
 
 interface FleetOperatorViewProps {
   user: User | null;
@@ -135,7 +144,13 @@ export function FleetOperatorView({
 
   // Operator WhatsApp & Payment Accounts configuration state
   const [cfgWhatsapp, setCfgWhatsapp] = useState('');
-  const [cfgPagoMovil, setCfgPagoMovil] = useState('');
+  const [cfgPagoMovil, setCfgPagoMovil] = useState<PagoMovilDetails>({
+    bank: '',
+    phone: '',
+    idDoc: '',
+    holder: '',
+    extra: '',
+  });
   const [cfgTransferencia, setCfgTransferencia] = useState('');
   const [cfgZelle, setCfgZelle] = useState('');
   const [cfgBinance, setCfgBinance] = useState('');
@@ -210,7 +225,7 @@ export function FleetOperatorView({
   useEffect(() => {
     if (operatorConfig) {
       setCfgWhatsapp(operatorConfig.adminWhatsapp || '');
-      setCfgPagoMovil(operatorConfig.pagoMovil || '');
+      setCfgPagoMovil(parsePagoMovil(operatorConfig.pagoMovil || ''));
       setCfgTransferencia(operatorConfig.transferencia || '');
       setCfgZelle(operatorConfig.zelle || '');
       setCfgBinance(operatorConfig.binance || '');
@@ -319,10 +334,13 @@ export function FleetOperatorView({
     setConfigSavedMsg('');
 
     const cleanWhatsapp = sanitizeText(cfgWhatsapp, BLUEPRINT_LIMITS.PHONE_MAX);
-    const cleanPagoMovil = sanitizeText(cfgPagoMovil, BLUEPRINT_LIMITS.PAGO_MOVIL_MAX);
-    const cleanTransferencia = sanitizeText(cfgTransferencia, BLUEPRINT_LIMITS.TRANSFERENCIA_MAX);
-    const cleanZelle = sanitizeText(cfgZelle, BLUEPRINT_LIMITS.ZELLE_MAX);
-    const cleanBinance = sanitizeText(cfgBinance, BLUEPRINT_LIMITS.BINANCE_MAX);
+    const cleanPagoMovil = formatPagoMovilString(cfgPagoMovil, BLUEPRINT_LIMITS.PAGO_MOVIL_MAX);
+    const cleanTransferencia = sanitizeMultilineText(
+      cfgTransferencia,
+      BLUEPRINT_LIMITS.TRANSFERENCIA_MAX,
+    );
+    const cleanZelle = sanitizeMultilineText(cfgZelle, BLUEPRINT_LIMITS.ZELLE_MAX);
+    const cleanBinance = sanitizeMultilineText(cfgBinance, BLUEPRINT_LIMITS.BINANCE_MAX);
     const cleanNotes = sanitizeText(cfgPaymentNotes, BLUEPRINT_LIMITS.PAYMENT_NOTES_MAX);
 
     if (cleanWhatsapp && cleanWhatsapp.replace(/[^\d]/g, '').length < 6) {
@@ -1721,32 +1739,162 @@ export function FleetOperatorView({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#D6CCFF]">
+            {/* Structured Pago Móvil Editor + Live Preview */}
+            <div className="pt-4 border-t border-[#D6CCFF] space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#131642] mb-1">
-                  Pago Móvil
-                </label>
-                <textarea
-                  rows={2}
-                  value={cfgPagoMovil}
-                  onChange={(e) => setCfgPagoMovil(e.target.value)}
-                  placeholder="Ej. Banco Banesco · Tel: 0412-5551234 · CI: V-12.345.678"
-                  maxLength={BLUEPRINT_LIMITS.PAGO_MOVIL_MAX}
-                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
-                />
+                <h3 className="font-display text-sm font-bold text-[#131642]">
+                  Pago Móvil (campos separados + vista previa en vivo)
+                </h3>
+                <p className="text-xs text-[#5B5988] mt-0.5">
+                  Completá cada dato por separado para que el cliente lo vea ordenado y copie cada campo con un toque.
+                </p>
               </div>
 
-              <div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                <div className="space-y-3">
+                  <div>
+                    <label htmlFor="pm-bank-select" className="block text-xs font-semibold text-[#131642] mb-1">
+                      Banco
+                    </label>
+                    <select
+                      id="pm-bank-select"
+                      value={
+                        VE_BANKS.find(
+                          (b) => `${b.code} ${b.name}` === cfgPagoMovil.bank,
+                        )
+                          ? cfgPagoMovil.bank
+                          : ''
+                      }
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setCfgPagoMovil((prev) => ({ ...prev, bank: e.target.value }));
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282] mb-2"
+                    >
+                      <option value="">Elegir banco venezolano rápido...</option>
+                      {VE_BANKS.map((b) => (
+                        <option key={b.code} value={`${b.code} ${b.name}`}>
+                          {b.code} — {b.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={cfgPagoMovil.bank}
+                      onChange={(e) =>
+                        setCfgPagoMovil((prev) => ({ ...prev, bank: e.target.value }))
+                      }
+                      placeholder="Ej. 0134 Banesco"
+                      maxLength={60}
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="pm-phone" className="block text-xs font-semibold text-[#131642] mb-1">
+                        Teléfono
+                      </label>
+                      <input
+                        id="pm-phone"
+                        type="tel"
+                        value={cfgPagoMovil.phone}
+                        onChange={(e) =>
+                          setCfgPagoMovil((prev) => ({ ...prev, phone: e.target.value }))
+                        }
+                        placeholder="Ej. 0412-5551234"
+                        maxLength={24}
+                        className="w-full px-3 py-2 text-xs font-mono bg-white border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="pm-id" className="block text-xs font-semibold text-[#131642] mb-1">
+                        Cédula o RIF
+                      </label>
+                      <input
+                        id="pm-id"
+                        type="text"
+                        value={cfgPagoMovil.idDoc}
+                        onChange={(e) =>
+                          setCfgPagoMovil((prev) => ({ ...prev, idDoc: e.target.value }))
+                        }
+                        placeholder="Ej. V-12345678"
+                        maxLength={24}
+                        className="w-full px-3 py-2 text-xs font-mono bg-white border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="pm-holder" className="block text-xs font-semibold text-[#131642] mb-1">
+                      Titular (opcional)
+                    </label>
+                    <input
+                      id="pm-holder"
+                      type="text"
+                      value={cfgPagoMovil.holder}
+                      onChange={(e) =>
+                        setCfgPagoMovil((prev) => ({ ...prev, holder: e.target.value }))
+                      }
+                      placeholder="Ej. Carlos Pérez"
+                      maxLength={60}
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                    />
+                  </div>
+
+                  {cfgPagoMovil.extra && (
+                    <div>
+                      <label htmlFor="pm-extra" className="block text-xs font-semibold text-[#131642] mb-1">
+                        Dato adicional (del texto anterior — podés acomodarlo o borrarlo)
+                      </label>
+                      <input
+                        id="pm-extra"
+                        type="text"
+                        value={cfgPagoMovil.extra}
+                        onChange={(e) =>
+                          setCfgPagoMovil((prev) => ({ ...prev, extra: e.target.value }))
+                        }
+                        maxLength={80}
+                        className="w-full px-3 py-2 text-xs bg-white border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-[11px] font-semibold text-[#43426F]">
+                    Así lo verá tu cliente al pagar:
+                  </p>
+                  {hasPagoMovilData(cfgPagoMovil) ? (
+                    <PaymentDetailsCard
+                      method="pago_movil"
+                      pagoMovilOverride={cfgPagoMovil}
+                      totalAmountUsd={10}
+                      bcvRate={bcvRate}
+                      preview
+                    />
+                  ) : (
+                    <div className="rounded-2xl bg-[#EDE7FF] border border-dashed border-[#A78BFA] p-6 text-center text-xs text-[#43426F]">
+                      Completá el banco, teléfono y cédula para ver tu tarjeta de Pago Móvil en tiempo real.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#D6CCFF]">
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-[#131642] mb-1">
-                  Transferencia Bancaria (a tu cuenta)
+                  Transferencia Bancaria (podés separar cada dato en una línea nueva)
                 </label>
                 <textarea
-                  rows={2}
+                  rows={4}
                   value={cfgTransferencia}
                   onChange={(e) => setCfgTransferencia(e.target.value)}
-                  placeholder="Ej. Banco Mercantil · Cuenta 0105-... · Titular / CI"
+                  placeholder={'Banco: Mercantil\nCuenta: 0105-0000-00-0000000000\nTitular: Tu Nombre\nCédula/RIF: V-12345678'}
                   maxLength={BLUEPRINT_LIMITS.TRANSFERENCIA_MAX}
-                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-[#C4B5FD] rounded-lg resize-y leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                 />
               </div>
 
@@ -1754,13 +1902,13 @@ export function FleetOperatorView({
                 <label className="block text-xs font-semibold text-[#131642] mb-1">
                   Zelle
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   value={cfgZelle}
                   onChange={(e) => setCfgZelle(e.target.value)}
-                  placeholder="Ej. micorreo@gmail.com · Titular"
+                  placeholder={'Correo: micorreo@gmail.com\nTitular: Tu Nombre'}
                   maxLength={BLUEPRINT_LIMITS.ZELLE_MAX}
-                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                  className="w-full px-3 py-2 text-xs bg-white border border-[#C4B5FD] rounded-lg resize-y leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                 />
               </div>
 
@@ -1768,13 +1916,13 @@ export function FleetOperatorView({
                 <label className="block text-xs font-semibold text-[#131642] mb-1">
                   Binance Pay
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   value={cfgBinance}
                   onChange={(e) => setCfgBinance(e.target.value)}
-                  placeholder="Ej. Pay ID: 123456789 / correo@gmail.com"
+                  placeholder={'Pay ID: 123456789\nCorreo: correo@gmail.com'}
                   maxLength={BLUEPRINT_LIMITS.BINANCE_MAX}
-                  className="w-full px-3 py-2 text-xs border border-[#C4B5FD] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
+                  className="w-full px-3 py-2 text-xs bg-white border border-[#C4B5FD] rounded-lg resize-y leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#84CC16]/25 focus:border-[#2D3282]"
                 />
               </div>
             </div>
