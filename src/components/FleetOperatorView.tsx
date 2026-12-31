@@ -131,6 +131,7 @@ export function FleetOperatorView({
       : 'denied',
   );
   const [seeding, setSeeding] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   // Operator WhatsApp & Payment Accounts configuration state
   const [cfgWhatsapp, setCfgWhatsapp] = useState('');
@@ -234,7 +235,13 @@ export function FleetOperatorView({
             setPrivateContacts((prev) => ({ ...prev, [store.id]: data }));
           }
         },
-        (err) => handleFirestoreError(err, OperationType.GET, `stores/${store.id}/private/contact`),
+        (err) => {
+          console.warn(
+            `Store private contact unavailable (${store.id}):`,
+            (err as { code?: string })?.code,
+            err.message,
+          );
+        },
       ),
     );
 
@@ -337,7 +344,14 @@ export function FleetOperatorView({
       });
       setConfigSavedMsg('Tu WhatsApp y métodos de pago quedaron guardados.');
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'operatorConfig/main');
+      try {
+        handleFirestoreError(err, OperationType.WRITE, 'operatorConfig/main');
+      } catch {
+        // Logged above
+      }
+      setConfigError(
+        'No se pudieron guardar tus datos. Verificá tu conexión y que las reglas de Firebase estén publicadas.',
+      );
     } finally {
       setSavingConfig(false);
     }
@@ -345,9 +359,14 @@ export function FleetOperatorView({
 
   const handleSeedStarter = async () => {
     if (!user) return;
+    setActionError('');
     setSeeding(true);
     try {
       await seedStarterStores(user.uid);
+    } catch {
+      setActionError(
+        'No se pudieron cargar los comercios de ejemplo. Verificá tu conexión y que las reglas de Firebase estén publicadas.',
+      );
     } finally {
       setSeeding(false);
     }
@@ -623,7 +642,14 @@ export function FleetOperatorView({
       await batch.commit();
       setBatchDrafts([]);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'products/batch');
+      try {
+        handleFirestoreError(err, OperationType.WRITE, 'products/batch');
+      } catch {
+        // Logged above
+      }
+      setBatchError(
+        'No se pudieron guardar los artículos. Verificá tu conexión y que las reglas de Firebase estén publicadas.',
+      );
     } finally {
       setSavingBatch(false);
     }
@@ -645,7 +671,12 @@ export function FleetOperatorView({
       setConfirmDeleteStoreId(null);
       setSelectedStoreId('');
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `stores/${store.id}`);
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `stores/${store.id}`);
+      } catch {
+        // Logged above
+      }
+      setActionError('No se pudo eliminar el comercio. Verificá tu conexión y permisos.');
     } finally {
       setDeletingStore(false);
     }
@@ -745,7 +776,14 @@ export function FleetOperatorView({
       setSubTab('stores');
       setShowStoreModal(false);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `stores/${targetId}`);
+      try {
+        handleFirestoreError(err, OperationType.WRITE, `stores/${targetId}`);
+      } catch {
+        // Logged above
+      }
+      setStoreFormError(
+        'No se pudo guardar el comercio. Verificá tu conexión y que las reglas de Firebase estén publicadas.',
+      );
     } finally {
       setSavingStore(false);
     }
@@ -758,7 +796,12 @@ export function FleetOperatorView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `stores/${store.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `stores/${store.id}`);
+      } catch {
+        // Logged above
+      }
+      setActionError('No se pudo cambiar el estado de apertura del local.');
     }
   };
 
@@ -818,10 +861,17 @@ export function FleetOperatorView({
 
       resetProductForm();
     } catch (err) {
-      handleFirestoreError(
-        err,
-        editingProductId ? OperationType.UPDATE : OperationType.CREATE,
-        `products/${productId}`,
+      try {
+        handleFirestoreError(
+          err,
+          editingProductId ? OperationType.UPDATE : OperationType.CREATE,
+          `products/${productId}`,
+        );
+      } catch {
+        // Logged above
+      }
+      setProdFormError(
+        'No se pudo guardar el producto. Verificá tu conexión y que las reglas de Firebase estén publicadas.',
       );
     } finally {
       setSavingProduct(false);
@@ -835,7 +885,12 @@ export function FleetOperatorView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `products/${product.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `products/${product.id}`);
+      } catch {
+        // Logged above
+      }
+      setActionError('No se pudo actualizar la disponibilidad del producto.');
     }
   };
 
@@ -843,7 +898,12 @@ export function FleetOperatorView({
     try {
       await deleteDoc(doc(db, 'products', productId));
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `products/${productId}`);
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `products/${productId}`);
+      } catch {
+        // Logged above
+      }
+      setActionError('No se pudo eliminar el producto.');
     }
   };
 
@@ -1002,6 +1062,22 @@ export function FleetOperatorView({
           </p>
         </div>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-5 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-800 flex items-center justify-between gap-3"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            className="font-bold text-rose-900 underline underline-offset-2 shrink-0"
+          >
+            Ocultar
+          </button>
+        </div>
+      )}
 
       {/* Primary Workspace Sub-tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">

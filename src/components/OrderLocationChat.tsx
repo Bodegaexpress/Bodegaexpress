@@ -125,8 +125,15 @@ export function OrderLocationChat({
         setLoading(false);
       },
       (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Order chat messages unavailable:', code, err.message);
+        setMessages([]);
         setLoading(false);
-        handleFirestoreError(err, OperationType.LIST, `orders/${orderId}/messages`);
+        setUploadError(
+          code === 'permission-denied'
+            ? 'No se pudieron leer los mensajes del chat por permisos de Firestore.'
+            : 'No se pudieron cargar los mensajes del chat. Verificá tu conexión.',
+        );
       },
     );
 
@@ -214,7 +221,12 @@ export function OrderLocationChat({
             updatedAt: serverTimestamp(),
           });
         } catch (orderErr) {
-          handleFirestoreError(orderErr, OperationType.UPDATE, `orders/${orderId}`);
+          try {
+            handleFirestoreError(orderErr, OperationType.UPDATE, `orders/${orderId}`);
+          } catch {
+            // Logged above; keep chat message as sent
+          }
+          setUploadError('El mensaje se envió, pero no se pudo actualizar la referencia en el pedido.');
         }
       }
 

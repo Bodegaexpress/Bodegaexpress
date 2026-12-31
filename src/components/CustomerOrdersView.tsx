@@ -97,6 +97,7 @@ export function CustomerOrdersView({
   onExploreStores,
 }: CustomerOrdersViewProps) {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [refInputs, setRefInputs] = useState<Record<string, string>>(() => readPaymentRefDrafts());
   const [captureInputs, setCaptureInputs] = useState<Record<string, string>>({});
@@ -294,6 +295,7 @@ export function CustomerOrdersView({
       (o) => o.status === 'quoting' || o.status === 'new',
     );
     if (cancellable.length === 0) return;
+    setCancelError('');
     setCancellingId(group.groupKey);
     try {
       await Promise.all(
@@ -305,7 +307,12 @@ export function CustomerOrdersView({
         ),
       );
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `orders/${cancellable[0].id}`);
+      try {
+        handleFirestoreError(error, OperationType.UPDATE, `orders/${cancellable[0].id}`);
+      } catch {
+        // Logged above
+      }
+      setCancelError('No se pudo cancelar el pedido. Verificá tu conexión e intentá nuevamente.');
     } finally {
       setCancellingId(null);
     }
@@ -416,6 +423,15 @@ export function CustomerOrdersView({
           Volver atrás
         </button>
       </div>
+
+      {cancelError && (
+        <div
+          role="alert"
+          className="mb-4 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-800"
+        >
+          {cancelError}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>

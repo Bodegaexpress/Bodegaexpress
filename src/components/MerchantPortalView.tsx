@@ -76,6 +76,8 @@ export function MerchantPortalView({
   const [signInError, setSignInError] = useState('');
   const [linkError, setLinkError] = useState('');
   const [claimError, setClaimError] = useState('');
+  const [ordersError, setOrdersError] = useState('');
+  const [actionError, setActionError] = useState('');
   const seenOrderIdsRef = useRef<Set<string>>(new Set());
   const initialSnapshotLoadedRef = useRef(false);
 
@@ -185,10 +187,21 @@ export function MerchantPortalView({
         seenOrderIdsRef.current = new Set(list.map((o) => o.id));
         initialSnapshotLoadedRef.current = true;
 
+        setOrdersError('');
         setMerchantOrders(list);
         setOrdersLoading(false);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Merchant orders unavailable (verify firestore.rules are published):', code, err.message);
+        setMerchantOrders([]);
+        setOrdersLoading(false);
+        setOrdersError(
+          code === 'permission-denied'
+            ? 'No se pudieron leer tus pedidos por permisos de Firestore. Verificá que las reglas actualizadas estén publicadas.'
+            : 'No se pudieron cargar los pedidos en este momento. Revisá tu conexión a internet.',
+        );
+      },
     );
 
     return () => unsub();
@@ -220,6 +233,7 @@ export function MerchantPortalView({
   };
 
   const handleAdvanceOrder = async (order: Order, nextStatus: 'preparing' | 'ready') => {
+    setActionError('');
     setUpdatingOrderId(order.id);
     try {
       await updateDoc(doc(db, 'orders', order.id), {
@@ -228,7 +242,12 @@ export function MerchantPortalView({
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`);
+      } catch {
+        // Logged above
+      }
+      setActionError('No se pudo actualizar el estado del pedido. Verificá tu conexión y las reglas de Firebase.');
     } finally {
       setUpdatingOrderId(null);
     }
@@ -493,8 +512,24 @@ export function MerchantPortalView({
         </button>
       </div>
 
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-4 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-800"
+        >
+          {actionError}
+        </div>
+      )}
+
       {activeTab === 'orders' ? (
-        ordersLoading ? (
+        ordersError ? (
+          <div
+            role="alert"
+            className="bg-amber-50 border border-amber-200 rounded-xl p-6 text-center text-sm text-amber-900"
+          >
+            {ordersError}
+          </div>
+        ) : ordersLoading ? (
           <div className="bg-[#F7F4FF] border border-[#D6CCFF] rounded-xl p-8 text-center text-sm text-[#5B5988]">
             Cargando pedidos en vivo...
           </div>
