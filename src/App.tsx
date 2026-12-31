@@ -8,7 +8,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { BellRing, Bike, ClipboardList, LogIn, LogOut, MapPin, Package, ShoppingCart, Store as StoreIcon } from 'lucide-react';
+import { AlertTriangle, BellRing, Bike, ClipboardList, LogIn, LogOut, MapPin, Package, ShoppingCart, Store as StoreIcon } from 'lucide-react';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CustomerOnboardingScreen } from './components/CustomerOnboardingScreen';
@@ -26,8 +26,6 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   googleProvider,
-  handleFirestoreError,
-  OperationType,
 } from './lib/firebase';
 import { playOrderAlertChime, triggerBrowserNotification } from './lib/notifications';
 import { groupOrdersByBatch } from './lib/orderGroups';
@@ -119,6 +117,7 @@ function BarrioMotoApp() {
   const [stores, setStores] = useState<Store[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<'permission_denied' | 'network' | null>(null);
 
   const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
   const [customerOrdersLoading, setCustomerOrdersLoading] = useState(false);
@@ -247,6 +246,19 @@ function BarrioMotoApp() {
   // Public Storefront Subscriptions (stores & products with isActive == true)
   useEffect(() => {
     setCatalogLoading(true);
+    setCatalogError(null);
+    let storesErr: 'permission_denied' | 'network' | null = null;
+    let productsErr: 'permission_denied' | 'network' | null = null;
+
+    const syncCatalogError = () => {
+      if (storesErr === 'permission_denied' || productsErr === 'permission_denied') {
+        setCatalogError('permission_denied');
+      } else if (storesErr === 'network' || productsErr === 'network') {
+        setCatalogError('network');
+      } else {
+        setCatalogError(null);
+      }
+    };
 
     const storesQuery = query(collection(db, 'stores'), where('isActive', '==', true));
     const unsubStores = onSnapshot(
@@ -255,10 +267,19 @@ function BarrioMotoApp() {
         const list = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }) as Store)
           .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        storesErr = null;
+        syncCatalogError();
         setStores(list);
         setCatalogLoading(false);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'stores'),
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Stores catalog unavailable (verify firestore.rules are published):', code, err.message);
+        storesErr = code === 'permission-denied' ? 'permission_denied' : 'network';
+        syncCatalogError();
+        setStores([]);
+        setCatalogLoading(false);
+      },
     );
 
     const productsQuery = query(collection(db, 'products'), where('isActive', '==', true));
@@ -268,9 +289,17 @@ function BarrioMotoApp() {
         const list = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }) as Product)
           .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        productsErr = null;
+        syncCatalogError();
         setProducts(list);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'products'),
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Products catalog unavailable (verify firestore.rules are published):', code, err.message);
+        productsErr = code === 'permission-denied' ? 'permission_denied' : 'network';
+        syncCatalogError();
+        setProducts([]);
+      },
     );
 
     return () => {
@@ -298,7 +327,12 @@ function BarrioMotoApp() {
         setCustomerOrders(list);
         setCustomerOrdersLoading(false);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Customer orders unavailable (verify firestore.rules are published):', code, err.message);
+        setCustomerOrders([]);
+        setCustomerOrdersLoading(false);
+      },
     );
 
     return () => unsub();
@@ -320,7 +354,11 @@ function BarrioMotoApp() {
           setOperatorConfig(null);
         }
       },
-      (err) => handleFirestoreError(err, OperationType.GET, 'operatorConfig/main'),
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Operator config unavailable (verify firestore.rules are published):', code, err.message);
+        setOperatorConfig(null);
+      },
     );
 
     return () => unsub();
@@ -370,7 +408,11 @@ function BarrioMotoApp() {
         adminInitRef.current = true;
         setAdminOrders(list);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'orders'),
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        console.warn('Admin orders unavailable (verify firestore.rules are published):', code, err.message);
+        setAdminOrders([]);
+      },
     );
 
     return () => unsub();
@@ -933,6 +975,41 @@ function BarrioMotoApp() {
             >
               Ir a Mis Pedidos
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Catalog Permission / Network Notice */}
+      {catalogError && (
+        <div
+          role="alert"
+          className="bg-[#1B1F54] border-b border-amber-400/50 text-[#EDE7FF] animate-bx-enter"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-start gap-2.5 text-xs">
+            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              {catalogError === 'permission_denied' ? (
+                <>
+                  <p className="font-bold text-white">
+                    La base de datos Firestore bloqueó la lectura del catálogo (permisos insuficientes).
+                  </p>
+                  <p className="text-[#D6CEFF]">
+                    Publicá las reglas actualizadas de <span className="font-mono text-[#C6FF00]">firestore.rules</span> en{' '}
+                    <strong className="text-white">Firebase Console → Firestore Database → Rules</strong> del proyecto{' '}
+                    <strong className="text-white">tu-bodega-express</strong> para volver a cargar tiendas y productos.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-bold text-white">
+                    No se pudo conectar con Firestore en este momento.
+                  </p>
+                  <p className="text-[#D6CEFF]">
+                    Revisá tu conexión a internet o intentá recargar la página en unos segundos.
+                  </p>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
