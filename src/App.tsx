@@ -8,7 +8,8 @@ import {
   type User,
 } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { AlertTriangle, BellRing, Bike, ClipboardList, LogIn, LogOut, MapPin, Package, ShoppingCart, Store as StoreIcon } from 'lucide-react';
+import { AlertTriangle, BellRing, Bike, ClipboardList, Menu, Package, ShoppingCart, Store as StoreIcon } from 'lucide-react';
+import { ProfileDropdownMenu, SideAccountDrawer } from './components/AccountMenu';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CustomerOnboardingScreen } from './components/CustomerOnboardingScreen';
@@ -18,7 +19,6 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { FleetOperatorView } from './components/FleetOperatorView';
 import { MerchantPortalView } from './components/MerchantPortalView';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { StorefrontView } from './components/StorefrontView';
 import { isOnboardingCompleted } from './lib/customerProfile';
 import {
@@ -141,6 +141,7 @@ function BarrioMotoApp() {
   const [justPlacedOrderCode, setJustPlacedOrderCode] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !isOnboardingCompleted());
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
+  const [sideMenuOpen, setSideMenuOpen] = useState(false);
 
   const seenAdminOrderIdsRef = useRef<Set<string>>(new Set());
   const seenReadyOrderIdsRef = useRef<Set<string>>(new Set());
@@ -703,25 +704,36 @@ function BarrioMotoApp() {
       {/* Top Bar Contract: 30% Índigo de noche with 10% Verde voltio reflection */}
       <header className="sticky top-0 z-40 bg-[#131642]/95 backdrop-blur-md border-b border-[#2D3282] shadow-[0_6px_24px_rgba(19,22,66,0.28)]">
         <div className="h-[3px] w-full bx-volt-strip" aria-hidden="true" />
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-13 md:h-16 flex items-center justify-between gap-3 md:gap-8">
-          {/* Zone 1: Brand icon & wordmark */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveView('storefront');
-              setSelectedStoreId(null);
-            }}
-            className="inline-flex items-center gap-2 sm:gap-2.5 font-display text-base sm:text-xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 group"
-          >
-            <img
-              src="/assets/aistudio/9c316766-0a27-4160-a9ea-b88e1421ae00_1986b895.jpeg"
-              alt="Icono BODEGA EXPRESS"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0 border border-[#C6FF00]/60 ring-1 ring-[#C6FF00]/25 transition-transform duration-200 group-hover:scale-105"
-            />
-            <span>
-              BODEGA <span className="text-[#C6FF00]">EXPRESS</span>
-            </span>
-          </button>
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 md:gap-8">
+          {/* Zone 1: 3-line menu trigger + Brand icon & wordmark */}
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSideMenuOpen(true)}
+              aria-label="Abrir menú y perfil"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#EDE7FF] hover:text-[#C6FF00] hover:bg-white/10 transition-colors active:scale-95 shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveView('storefront');
+                setSelectedStoreId(null);
+              }}
+              className="inline-flex items-center gap-1.5 sm:gap-2.5 font-display text-[15px] sm:text-xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 group"
+            >
+              <img
+                src="/assets/aistudio/9c316766-0a27-4160-a9ea-b88e1421ae00_1986b895.jpeg"
+                alt="Icono BODEGA EXPRESS"
+                className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0 border border-[#C6FF00]/60 ring-1 ring-[#C6FF00]/25 transition-transform duration-200 group-hover:scale-105"
+              />
+              <span>
+                BODEGA <span className="text-[#C6FF00]">EXPRESS</span>
+              </span>
+            </button>
+          </div>
 
           {/* Zone 2: 4 clean single-line navigation links (tablet & desktop) */}
           <nav
@@ -788,115 +800,44 @@ function BarrioMotoApp() {
             )}
           </nav>
 
-          {/* Zone 3: 1 primary action (10% Verde voltio CTA on Índigo de noche) */}
-          <div className="shrink-0">
+          {/* Zone 3: Cart CTA + Top-right Profile avatar menu */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-[#C6FF00] hover:bg-[#D7FF47] text-[#131642] text-xs font-extrabold rounded-lg shadow-sm shadow-black/25 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-0"
+              aria-label="Abrir carrito"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-[#C6FF00] hover:bg-[#D7FF47] text-[#131642] text-xs font-extrabold rounded-lg shadow-sm shadow-black/25 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-0"
             >
               <ShoppingCart className="w-4 h-4 text-[#131642]" />
-              <span>Carrito</span>
+              <span className="hidden min-[420px]:inline">Carrito</span>
               {cartCount > 0 && (
                 <span className="font-mono tabular-nums text-[#131642]/90">
                   ({cartCount})<span className="hidden sm:inline"> · {formatMoney(cartSubtotal)}</span>
                 </span>
               )}
             </button>
+
+            <ProfileDropdownMenu
+              user={user}
+              isAdmin={isAdmin}
+              isActiveDriver={isActiveDriver}
+              activeView={activeView}
+              activeOrdersCount={activeCustomerOrderGroups.length}
+              adminOrdersCount={activeAdminOrdersCount}
+              driverBadgeCount={driverBadgeCount}
+              profileRefreshKey={profileRefreshKey}
+              onSelectView={(view) => {
+                setActiveView(view);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onEditProfile={() => setShowOnboarding(true)}
+              onOpenAuth={handleOpenAuth}
+              onSignOut={handleSignOut}
+              onRefreshVerification={handleRefreshVerification}
+            />
           </div>
         </div>
       </header>
-
-      {/* Workspace Account Strip (Lavanda eléctrico suave) */}
-      <div className="bg-[#DDD5FF]/90 backdrop-blur-sm border-b border-[#C4B5FD]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="text-[#2E2D59] flex items-center gap-2">
-            {user ? (
-              <>
-                <span>
-                  Sesión iniciada como <strong className="text-[#131642]">{user.email}</strong>
-                </span>
-                {!user.emailVerified && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <button
-                      type="button"
-                      onClick={() => void handleRefreshVerification()}
-                      className="text-amber-800 hover:text-amber-950 font-semibold underline underline-offset-2"
-                    >
-                      Verificar correo
-                    </button>
-                  </>
-                )}
-                {isAdmin && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#3F6212] font-bold">Operador Flota Moto</span>
-                  </>
-                )}
-                {isActiveDriver && !isAdmin && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#3F6212] font-bold">Repartidor autorizado</span>
-                  </>
-                )}
-              </>
-            ) : (
-              <span>Explorando comercios del barrio · <span className="text-[#3F6212] font-semibold">Precios reales sin recargos</span></span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 sm:gap-4">
-            {!isAdmin && (
-              <button
-                type="button"
-                onClick={() => setActiveView('driver')}
-                className="inline-flex items-center gap-1 text-[#2D3282] hover:text-[#3F6212] font-semibold transition-colors whitespace-nowrap shrink-0"
-              >
-                <Bike className="w-3.5 h-3.5" />
-                <span>Repartidor</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowOnboarding(true)}
-              className="inline-flex items-center gap-1 text-[#2D3282] hover:text-[#3F6212] font-semibold transition-colors whitespace-nowrap shrink-0"
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>Mis datos</span>
-            </button>
-            <PWAInstallButton />
-            {user ? (
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 text-[#2E2D59] hover:text-[#131642] font-semibold transition-colors"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Cerrar sesión
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleOpenAuth('register')}
-                  className="text-[#2D3282] hover:text-[#131642] font-bold transition-colors"
-                >
-                  Crear cuenta
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenAuth('login')}
-                  className="inline-flex items-center gap-1.5 text-[#131642] hover:text-[#3F6212] font-semibold transition-colors"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  Ingresar
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
 
       {/* Live Fleet Alert Banner for Operator when a new order arrives */}
       {isAdmin && liveAdminBanner && (
@@ -1256,6 +1197,27 @@ function BarrioMotoApp() {
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
         onSignInGoogle={handleSignInGoogle}
+      />
+
+      <SideAccountDrawer
+        isOpen={sideMenuOpen}
+        onClose={() => setSideMenuOpen(false)}
+        user={user}
+        isAdmin={isAdmin}
+        isActiveDriver={isActiveDriver}
+        activeView={activeView}
+        activeOrdersCount={activeCustomerOrderGroups.length}
+        adminOrdersCount={activeAdminOrdersCount}
+        driverBadgeCount={driverBadgeCount}
+        profileRefreshKey={profileRefreshKey}
+        onSelectView={(view) => {
+          setActiveView(view);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onEditProfile={() => setShowOnboarding(true)}
+        onOpenAuth={handleOpenAuth}
+        onSignOut={handleSignOut}
+        onRefreshVerification={handleRefreshVerification}
       />
 
       <OfflineIndicator />
